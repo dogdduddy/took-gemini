@@ -1,0 +1,213 @@
+package com.took.domain.parser
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Before
+import org.junit.Test
+import java.util.Calendar
+
+class TimeParserTest {
+
+    private lateinit var parser: TimeParser
+
+    @Before
+    fun setup() {
+        parser = TimeParser()
+    }
+
+    // ── 스케줄됨 (Scheduled) ──────────────────────────────────────────────
+
+    @Test
+    fun `7시 → 오늘 19시`() {
+        val result = parser.parse("7시 다이소 그릇") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(19)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
+        assertThat(result.title).contains("다이소 그릇")
+    }
+
+    @Test
+    fun `내일 3시 → 내일 15시`() {
+        val result = parser.parse("내일 3시 치과") as TimeParseResult.Scheduled
+        val now = Calendar.getInstance()
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        val expectedDay = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 1) }
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(expectedDay.get(Calendar.DAY_OF_MONTH))
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(15)
+        assertThat(result.title.trim()).isEqualTo("치과")
+    }
+
+    @Test
+    fun `금요일까지 → 이번 주 금요일 10시`() {
+        val result = parser.parse("금요일까지 PR 올리기") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.DAY_OF_WEEK)).isEqualTo(Calendar.FRIDAY)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(10)
+        assertThat(result.title).contains("PR 올리기")
+    }
+
+    @Test
+    fun `다음주 수요일 → 다음 주 수요일 10시`() {
+        val result = parser.parse("다음주 수요일 미팅") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.DAY_OF_WEEK)).isEqualTo(Calendar.WEDNESDAY)
+        // 다음 주이므로 7일 이상 이후
+        val daysFromNow = ((result.scheduledAt - System.currentTimeMillis()) / (24 * 60 * 60 * 1000)).toInt()
+        assertThat(daysFromNow).isAtLeast(7)
+        assertThat(result.title.trim()).isEqualTo("미팅")
+    }
+
+    @Test
+    fun `30분 뒤 → 현재+30분`() {
+        val before = System.currentTimeMillis()
+        val result = parser.parse("30분 뒤 세탁기 돌리기") as TimeParseResult.Scheduled
+        val after = System.currentTimeMillis()
+        val expected30 = before + 30 * 60_000L
+        assertThat(result.scheduledAt).isAtLeast(expected30 - 2000)
+        assertThat(result.scheduledAt).isAtMost(after + 30 * 60_000L + 2000)
+        assertThat(result.title).contains("세탁기 돌리기")
+    }
+
+    @Test
+    fun `4월 25일 엄마 생신 → 4월 25일 10시`() {
+        val result = parser.parse("4월 25일 엄마 생신") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(Calendar.APRIL)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(25)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(10)
+        assertThat(result.title).contains("엄마 생신")
+    }
+
+    @Test
+    fun `오후 3시 회의 → 오늘 15시`() {
+        val result = parser.parse("오후 3시 회의") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(15)
+        assertThat(result.title.trim()).isEqualTo("회의")
+    }
+
+    @Test
+    fun `저녁에 운동 → 오늘 19시`() {
+        val result = parser.parse("저녁에 운동") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(19)
+        assertThat(result.title.trim()).isEqualTo("운동")
+    }
+
+    @Test
+    fun `모레 점심 약속 → 모레 12시`() {
+        val result = parser.parse("모레 점심 약속") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        val expectedDay = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 2) }
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(expectedDay.get(Calendar.DAY_OF_MONTH))
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(12)
+    }
+
+    @Test
+    fun `2시간 뒤 → 현재+2시간`() {
+        val before = System.currentTimeMillis()
+        val result = parser.parse("2시간 뒤 약 먹기") as TimeParseResult.Scheduled
+        val after = System.currentTimeMillis()
+        val expected2h = before + 2 * 60 * 60_000L
+        assertThat(result.scheduledAt).isAtLeast(expected2h - 2000)
+        assertThat(result.scheduledAt).isAtMost(after + 2 * 60 * 60_000L + 2000)
+        assertThat(result.title).contains("약 먹기")
+    }
+
+    @Test
+    fun `오전 10시 30분 미팅 → 10시 30분`() {
+        val result = parser.parse("오전 10시 30분 미팅") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(10)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(30)
+    }
+
+    @Test
+    fun `7시반 → 7시 30분 (PM)`() {
+        val result = parser.parse("7시반 저녁 약속") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(19)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(30)
+    }
+
+    @Test
+    fun `내일 오전 8시 약 → 내일 8시`() {
+        val result = parser.parse("내일 오전 8시 약") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 1) }
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(tomorrow.get(Calendar.DAY_OF_MONTH))
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(8)
+    }
+
+    @Test
+    fun `이번주 금요일 → 이번 주 금요일`() {
+        val result = parser.parse("이번주 금요일 보고서") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.DAY_OF_WEEK)).isEqualTo(Calendar.FRIDAY)
+    }
+
+    @Test
+    fun `글피 미팅 → 3일 후`() {
+        val result = parser.parse("글피 미팅") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        val expected = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 3) }
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(expected.get(Calendar.DAY_OF_MONTH))
+    }
+
+    // ── 버퍼 (Buffered) ────────────────────────────────────────────────────
+
+    @Test
+    fun `뚜띠 간식 → 버퍼`() {
+        val result = parser.parse("뚜띠 간식")
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    @Test
+    fun `블로그 글 쓰기 → 버퍼`() {
+        val result = parser.parse("블로그 글 쓰기")
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    @Test
+    fun `아빠 혈압약 OO약국 → 버퍼`() {
+        val result = parser.parse("아빠 혈압약 OO약국")
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    @Test
+    fun `카드값 확인 → 버퍼`() {
+        val result = parser.parse("카드값 확인")
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    @Test
+    fun `빈 문자열 → 버퍼`() {
+        val result = parser.parse("")
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    @Test
+    fun `공백만 → 버퍼`() {
+        val result = parser.parse("   ")
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    // ── LLM 폴백 필요 (NeedsFallback) ────────────────────────────────────
+
+    @Test
+    fun `퇴근 후 마트 → NeedsFallback`() {
+        val result = parser.parse("퇴근 후 마트") as TimeParseResult.NeedsFallback
+        assertThat(result.hint).contains("퇴근")
+    }
+
+    @Test
+    fun `점심 먹고 은행 → NeedsFallback`() {
+        val result = parser.parse("점심 먹고 은행") as TimeParseResult.NeedsFallback
+        assertThat(result.hint).contains("점심")
+    }
+
+    @Test
+    fun `회의 끝나고 병선님께 보고 → NeedsFallback`() {
+        val result = parser.parse("회의 끝나고 병선님께 보고") as TimeParseResult.NeedsFallback
+        assertThat(result.hint).contains("회의")
+    }
+}

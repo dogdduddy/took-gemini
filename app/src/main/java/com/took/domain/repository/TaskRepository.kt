@@ -1,0 +1,31 @@
+package com.took.domain.repository
+
+import com.took.domain.model.ParserType
+import com.took.domain.model.Task
+import kotlinx.coroutines.flow.Flow
+
+interface TaskRepository {
+    suspend fun saveBuffered(rawInput: String, parsedTitle: String, parserType: ParserType): Long
+    suspend fun saveScheduled(
+        rawInput: String,
+        parsedTitle: String,
+        scheduledAt: Long,
+        parserType: ParserType,
+    ): Long
+
+    fun getBufferedTasks(): Flow<List<Task>>
+    fun getScheduledTasks(): Flow<List<Task>>
+
+    /** 오늘 생성된 태스크 (삭제 제외), 최신순 */
+    fun getRecentCaptured(limit: Int = 10): Flow<List<Task>>
+
+    suspend fun getById(id: Long): Task?
+    suspend fun getActiveScheduledTasks(): List<Task>
+
+    suspend fun updateToScheduled(id: Long, scheduledAt: Long, calendarEventId: String?)
+    suspend fun complete(id: Long)
+    suspend fun softDelete(id: Long)
+    suspend fun restore(id: Long)
+    suspend fun incrementNagCount(id: Long)
+    suspend fun moveToBuffered(id: Long)
+}

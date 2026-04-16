@@ -1,0 +1,15 @@
+package com.took.domain.model
+
+data class Task(
+    val id: Long = 0,
+    val rawInput: String,
+    val parsedTitle: String,
+    val status: TaskStatus = TaskStatus.BUFFERED,
+    val scheduledAt: Long? = null,
+    val calendarEventId: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val completedAt: Long? = null,
+    val nagCount: Int = 0,
+    val lastNagAt: Long? = null,
+    val parserType: ParserType = ParserType.LOCAL,
+)

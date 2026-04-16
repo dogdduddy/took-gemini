@@ -1,0 +1,22 @@
+package com.took.data.local.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.took.domain.model.ParserType
+import com.took.domain.model.TaskStatus
+
+@Entity(tableName = "tasks")
+data class TaskEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "raw_input") val rawInput: String,
+    @ColumnInfo(name = "parsed_title") val parsedTitle: String,
+    @ColumnInfo(name = "status") val status: TaskStatus = TaskStatus.BUFFERED,
+    @ColumnInfo(name = "scheduled_at") val scheduledAt: Long? = null,
+    @ColumnInfo(name = "calendar_event_id") val calendarEventId: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "completed_at") val completedAt: Long? = null,
+    @ColumnInfo(name = "nag_count") val nagCount: Int = 0,
+    @ColumnInfo(name = "last_nag_at") val lastNagAt: Long? = null,
+    @ColumnInfo(name = "parser_type") val parserType: ParserType = ParserType.LOCAL,
+)

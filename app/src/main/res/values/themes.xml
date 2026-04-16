@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Took theme is fully Compose-based; this stub satisfies manifest -->
+    <style name="Theme.Took" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

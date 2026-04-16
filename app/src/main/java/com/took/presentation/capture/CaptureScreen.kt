@@ -1,0 +1,227 @@
+package com.took.presentation.capture
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.took.domain.model.Task
+import com.took.domain.model.TaskStatus
+import com.took.notification.NagScheduler
+import com.took.presentation.common.theme.TookTheme
+import com.took.util.toDisplayDateTime
+import com.took.util.toDisplayTime
+import kotlinx.coroutines.delay
+
+@Composable
+fun CaptureScreen(
+    viewModel: CaptureViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val focusRequester = remember { FocusRequester() }
+
+    // 스케줄 이벤트 → NagScheduler
+    LaunchedEffect(Unit) {
+        viewModel.scheduleEvent.collect { (taskId, scheduledAt) ->
+            NagScheduler.scheduleNag(context, taskId, scheduledAt)
+        }
+    }
+
+    // 앱 진입 시 키보드 자동 포커스
+    LaunchedEffect(Unit) {
+        delay(100)
+        runCatching { focusRequester.requestFocus() }
+    }
+
+    // 피드백 1.5초 후 자동 클리어
+    LaunchedEffect(uiState.feedback) {
+        if (uiState.feedback != null) {
+            delay(1500)
+            viewModel.clearFeedback()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(horizontal = 16.dp),
+    ) {
+        // 피드백 토스트
+        AnimatedVisibility(
+            visible = uiState.feedback != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            uiState.feedback?.let { feedback ->
+                FeedbackBanner(feedback)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // 최근 캡처 목록 (최신이 아래)
+        if (uiState.recentTasks.isNotEmpty()) {
+            Text(
+                text = "오늘의 캡처",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                reverseLayout = true,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(uiState.recentTasks, key = { it.id }) { task ->
+                    RecentTaskItem(task)
+                }
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // 입력창
+        OutlinedTextField(
+            value = uiState.inputText,
+            onValueChange = viewModel::onInputChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+            placeholder = { Text("지금 머릿속에 있는 것을 입력하세요…") },
+            trailingIcon = {
+                IconButton(
+                    onClick = viewModel::onSubmit,
+                    enabled = uiState.inputText.isNotBlank(),
+                ) {
+                    Icon(Icons.Default.Send, contentDescription = "저장")
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { viewModel.onSubmit() }),
+            singleLine = true,
+            shape = MaterialTheme.shapes.large,
+        )
+
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun FeedbackBanner(feedback: CaptureFeedback) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = when (feedback) {
+                is CaptureFeedback.Scheduled -> MaterialTheme.colorScheme.secondaryContainer
+                is CaptureFeedback.Buffered -> MaterialTheme.colorScheme.tertiaryContainer
+            }
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = when (feedback) {
+                is CaptureFeedback.Scheduled ->
+                    "✅ ${feedback.title} — ${feedback.scheduledAt.toDisplayDateTime()}"
+                is CaptureFeedback.Buffered ->
+                    "📋 ${feedback.title} — 버퍼에 저장"
+            },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun RecentTaskItem(task: Task) {
+    val prefix = when (task.status) {
+        TaskStatus.SCHEDULED -> "🗓 "
+        TaskStatus.BUFFERED -> "📋 "
+        TaskStatus.COMPLETED -> "✅ "
+        TaskStatus.DELETED -> "🗑 "
+    }
+    val timeLabel = task.scheduledAt?.toDisplayTime() ?: ""
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Text(
+                text = "$prefix${task.parsedTitle}",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            if (timeLabel.isNotEmpty()) {
+                Text(
+                    text = timeLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun CaptureScreenPreview() {
+    TookTheme {
+        Surface {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+            ) {
+                Text("캡처 화면 Preview")
+            }
+        }
+    }
+}
