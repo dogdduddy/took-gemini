@@ -35,8 +35,16 @@ interface TaskDao {
     @Query("UPDATE tasks SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: String)
 
-    @Query("UPDATE tasks SET status = 'SCHEDULED', scheduled_at = :scheduledAt, calendar_event_id = :calendarEventId WHERE id = :id")
-    suspend fun updateToScheduled(id: Long, scheduledAt: Long, calendarEventId: String?)
+    // calendarEventId 제거 — 캘린더 동기화는 repository가 비동기로 처리
+    @Query("""
+        UPDATE tasks
+        SET status = 'SCHEDULED',
+            scheduled_at = :scheduledAt,
+            calendar_sync_status = 'PENDING',
+            calendar_retry_count = 0
+        WHERE id = :id
+    """)
+    suspend fun updateToScheduled(id: Long, scheduledAt: Long)
 
     @Query("UPDATE tasks SET status = 'COMPLETED', completed_at = :completedAt WHERE id = :id")
     suspend fun complete(id: Long, completedAt: Long = System.currentTimeMillis())
@@ -55,4 +63,31 @@ interface TaskDao {
 
     @Query("SELECT COUNT(*) FROM tasks WHERE status = 'BUFFERED'")
     suspend fun getBufferedCount(): Int
+
+    /** 캘린더 동기화 결과 저장 */
+    @Query("""
+        UPDATE tasks
+        SET calendar_event_id = :eventId,
+            calendar_sync_status = :status,
+            calendar_last_attempt_at = :now,
+            calendar_retry_count = calendar_retry_count + 1
+        WHERE id = :taskId
+    """)
+    suspend fun updateCalendarSync(
+        taskId: Long,
+        eventId: String?,
+        status: String,
+        now: Long = System.currentTimeMillis(),
+    )
+
+    /** 캘린더 동기화 실패한 예약 태스크 (재시도 대상, 최대 5회) */
+    @Query("""
+        SELECT * FROM tasks
+        WHERE calendar_sync_status = 'FAILED'
+          AND status = 'SCHEDULED'
+          AND calendar_retry_count < 5
+        ORDER BY calendar_last_attempt_at ASC
+        LIMIT 20
+    """)
+    suspend fun getCalendarSyncFailedTasks(): List<TaskEntity>
 }

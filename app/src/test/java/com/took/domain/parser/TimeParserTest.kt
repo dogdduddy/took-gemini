@@ -191,6 +191,90 @@ class TimeParserTest {
         assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
     }
 
+    // ── 조사 제거 (Particle stripping) ───────────────────────────────────
+
+    @Test
+    fun `5분 뒤에 회의 시작 - 에 제거`() {
+        val result = parser.parse("5분 뒤에 회의 시작") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("회의 시작")
+    }
+
+    @Test
+    fun `30분 후에 세탁기 - 후에 제거`() {
+        val result = parser.parse("30분 후에 세탁기") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("세탁기")
+    }
+
+    @Test
+    fun `30분 후 세탁기 - 후 인식`() {
+        val before = System.currentTimeMillis()
+        val result = parser.parse("30분 후 세탁기") as TimeParseResult.Scheduled
+        val after = System.currentTimeMillis()
+        assertThat(result.scheduledAt).isAtLeast(before + 30 * 60_000L - 2000)
+        assertThat(result.scheduledAt).isAtMost(after + 30 * 60_000L + 2000)
+        assertThat(result.title).isEqualTo("세탁기")
+    }
+
+    @Test
+    fun `7시에 다이소 그릇 - 에 제거`() {
+        val result = parser.parse("7시에 다이소 그릇") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("다이소 그릇")
+    }
+
+    @Test
+    fun `내일 오후 3시에 치과 - 에 제거`() {
+        val result = parser.parse("내일 오후 3시에 치과") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("치과")
+    }
+
+    @Test
+    fun `금요일까지 PR 올리기 - 까지 제거`() {
+        val result = parser.parse("금요일까지 PR 올리기") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("PR 올리기")
+    }
+
+    @Test
+    fun `3시부터 회의 - 부터 제거`() {
+        val result = parser.parse("3시부터 회의") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("회의")
+    }
+
+    @Test
+    fun `내일까지 보고서 - 내일까지 제거`() {
+        val result = parser.parse("내일까지 보고서") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("보고서")
+    }
+
+    @Test
+    fun `오늘 안에 마감 - 안에 제거`() {
+        val result = parser.parse("오늘 안에 마감") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("마감")
+    }
+
+    @Test
+    fun `다음 주에 미팅 - 에 제거`() {
+        val result = parser.parse("다음 주에 미팅") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("미팅")
+    }
+
+    @Test
+    fun `7시 다이소 그릇 - 조사 없을 때 정상 동작`() {
+        val result = parser.parse("7시 다이소 그릇") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("다이소 그릇")
+    }
+
+    @Test
+    fun `5분 뒤에만 있는 경우 - 원본 fallback`() {
+        val result = parser.parse("5분 뒤에") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("5분 뒤에")
+    }
+
+    @Test
+    fun `연속 공백 정리`() {
+        val result = parser.parse("내일  오후 3시에   치과") as TimeParseResult.Scheduled
+        assertThat(result.title).isEqualTo("치과")
+    }
+
     // ── LLM 폴백 필요 (NeedsFallback) ────────────────────────────────────
 
     @Test

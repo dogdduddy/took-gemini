@@ -8,13 +8,8 @@ import com.took.domain.repository.TaskRepository
 import com.took.domain.model.LogEvent
 import com.took.domain.usecase.LogEventUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,10 +23,6 @@ class CaptureViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(CaptureUiState())
     val uiState: StateFlow<CaptureUiState> = _uiState
-
-    // 알림 스케줄러 이벤트: Pair(taskId, scheduledAt)
-    private val _scheduleEvent = MutableSharedFlow<Pair<Long, Long>>()
-    val scheduleEvent = _scheduleEvent.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -70,10 +61,6 @@ class CaptureViewModel @Inject constructor(
                         is CaptureResult.Empty -> null
                     },
                 )
-            }
-            // SCHEDULED → 알림 스케줄 이벤트 발행
-            if (result is CaptureResult.Scheduled) {
-                _scheduleEvent.emit(Pair(result.id, result.scheduledAt))
             }
         }
     }

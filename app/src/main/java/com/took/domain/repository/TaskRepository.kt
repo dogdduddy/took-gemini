@@ -22,7 +22,7 @@ interface TaskRepository {
     suspend fun getById(id: Long): Task?
     suspend fun getActiveScheduledTasks(): List<Task>
 
-    suspend fun updateToScheduled(id: Long, scheduledAt: Long, calendarEventId: String?)
+    suspend fun updateToScheduled(id: Long, scheduledAt: Long)
     suspend fun complete(id: Long)
     suspend fun softDelete(id: Long)
     suspend fun restore(id: Long)

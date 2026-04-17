@@ -22,8 +22,6 @@ import javax.inject.Singleton
 class CalendarApiClient @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    private var credential: GoogleAccountCredential? = null
-
     fun isConnected(): Boolean =
         GoogleSignIn.getLastSignedInAccount(context)
             ?.grantedScopes
@@ -47,43 +45,51 @@ class CalendarApiClient @Inject constructor(
             .requestEmail()
             .build()
         GoogleSignIn.getClient(context, options).signOut()
-        credential = null
     }
 
     /**
      * Google Calendar에 이벤트 생성.
-     * @return 생성된 이벤트 ID, 실패 시 null
+     * 뇌 버퍼가 자체 집요한 알림을 보내므로 캘린더 기본 알림은 비활성화한다.
+     * @throws Exception 네트워크 오류 또는 API 오류 시 — 호출 측에서 catch해야 함
      */
-    suspend fun createEvent(title: String, startTimeMs: Long): String? = withContext(Dispatchers.IO) {
-        try {
-            val account = GoogleSignIn.getLastSignedInAccount(context) ?: return@withContext null
-            val cred = GoogleAccountCredential.usingOAuth2(
-                context, listOf(CalendarScopes.CALENDAR)
-            ).also { it.selectedAccount = account.account }
+    suspend fun createEvent(title: String, startTimeMs: Long): String = withContext(Dispatchers.IO) {
+        val account = GoogleSignIn.getLastSignedInAccount(context)
+            ?: error("Google account not signed in")
 
-            val service = Calendar.Builder(
-                NetHttpTransport(),
-                GsonFactory.getDefaultInstance(),
-                cred,
-            ).setApplicationName("Took").build()
+        val cred = GoogleAccountCredential.usingOAuth2(
+            context, listOf(CalendarScopes.CALENDAR)
+        ).also { it.selectedAccount = account.account }
 
-            val start = EventDateTime().setDateTime(DateTime(startTimeMs))
-            val end = EventDateTime().setDateTime(DateTime(startTimeMs + 60 * 60 * 1000)) // +1시간
+        val service = Calendar.Builder(
+            NetHttpTransport(),
+            GsonFactory.getDefaultInstance(),
+            cred,
+        ).setApplicationName("Took").build()
 
-            val event = Event()
-                .setSummary(title)
-                .setStart(start)
-                .setEnd(end)
+        val start = EventDateTime()
+            .setDateTime(DateTime(startTimeMs))
+            .setTimeZone("Asia/Seoul")
+        val end = EventDateTime()
+            .setDateTime(DateTime(startTimeMs + 30 * 60 * 1000L)) // +30분
+            .setTimeZone("Asia/Seoul")
 
-            val created = service.events()
-                .insert("primary", event)
-                .execute()
+        val event = Event()
+            .setSummary(title)
+            .setStart(start)
+            .setEnd(end)
+            .setReminders(
+                // ★ 캘린더 기본 알림 완전히 비활성화
+                // 뇌 버퍼 집요한 알림과 중복되지 않도록
+                Event.Reminders()
+                    .setUseDefault(false)
+                    .setOverrides(emptyList())
+            )
 
-            created.id
-        } catch (e: Exception) {
-            // 캘린더 등록 실패는 앱 동작에 영향 없음
-            null
-        }
+        val created = service.events()
+            .insert("primary", event)
+            .execute()
+
+        created.id
     }
 
     /**

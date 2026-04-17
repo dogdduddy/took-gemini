@@ -8,6 +8,9 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
 @Module
@@ -22,4 +25,11 @@ object AppModule {
     @Provides
     @Singleton
     fun provideSessionTracker(): SessionTracker = SessionTracker()
+
+    /** 앱 수명 주기와 동일한 CoroutineScope. ViewModel이 destroy돼도 살아있어야 하는 작업에 사용. */
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun provideApplicationScope(): CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
 }

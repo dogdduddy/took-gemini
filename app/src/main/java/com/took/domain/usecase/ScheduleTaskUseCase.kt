@@ -11,10 +11,9 @@ class ScheduleTaskUseCase @Inject constructor(
     suspend operator fun invoke(
         taskId: Long,
         scheduledAt: Long,
-        calendarEventId: String? = null,
         source: String = "buffer_screen",
     ) {
-        taskRepository.updateToScheduled(taskId, scheduledAt, calendarEventId)
+        taskRepository.updateToScheduled(taskId, scheduledAt)
 
         logEventUseCase { ts, sid ->
             LogEvent.TaskScheduled(

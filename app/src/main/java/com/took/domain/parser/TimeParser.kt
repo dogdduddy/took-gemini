@@ -47,7 +47,15 @@ class TimeParser @Inject constructor() {
 
         private const val DEFAULT_HOUR = 10
         private const val DEFAULT_MINUTE = 0
-        private const val MAX_NAG_RESCHEDULE_DAYS = 7
+
+        /**
+         * 시간 표현 제거 후 남는 조사/접속 표현.
+         * 긴 표현이 앞에 와야 올바르게 매칭됨.
+         */
+        private val TIME_PARTICLES = listOf(
+            "안에", "까지는", "까지", "부터는", "부터",
+            "에는", "에도", "에서", "쯤에", "에", "쯤",
+        )
     }
 
     fun parse(input: String): TimeParseResult {
@@ -167,16 +175,13 @@ class TimeParser @Inject constructor() {
             var daysToAdd = (targetDow - todayDow + 7) % 7
             when {
                 prefix.contains("다음") -> {
-                    // 다음주: 최소 7일 후
                     if (daysToAdd == 0) daysToAdd = 7
                     else daysToAdd += 7
                 }
                 prefix.contains("이번") -> {
-                    // 이번주: 이번 주 내, 이미 지났으면 다음주
                     if (daysToAdd == 0) daysToAdd = 7
                 }
                 else -> {
-                    // 그냥 "금요일": 가장 가까운 미래의 해당 요일
                     if (daysToAdd == 0) daysToAdd = 7
                 }
             }
@@ -185,13 +190,34 @@ class TimeParser @Inject constructor() {
             return Pair(cal, m.value)
         }
 
+        // Priority 4: "다음 주" / "이번 주" 단독 (요일 없음)
+        val nextWeekPattern = Regex("""다음\s*주""")
+        nextWeekPattern.find(input)?.let { m ->
+            val cal = Calendar.getInstance()
+            val todayDow = cal.get(Calendar.DAY_OF_WEEK)
+            // 다음 주 월요일 기본
+            val daysToNextMonday = (Calendar.MONDAY - todayDow + 7) % 7
+            cal.add(Calendar.DAY_OF_MONTH, if (daysToNextMonday == 0) 7 else daysToNextMonday + 7)
+            return Pair(cal, m.value)
+        }
+
+        val thisWeekPattern = Regex("""이번\s*주""")
+        thisWeekPattern.find(input)?.let { m ->
+            val cal = Calendar.getInstance()
+            val todayDow = cal.get(Calendar.DAY_OF_WEEK)
+            // 이번 주 금요일 기본
+            val daysToFriday = (Calendar.FRIDAY - todayDow + 7) % 7
+            cal.add(Calendar.DAY_OF_MONTH, if (daysToFriday == 0) 7 else daysToFriday)
+            return Pair(cal, m.value)
+        }
+
         return null
     }
 
     /** 시간 표현 추출. Pair<hour, minute> */
     private fun extractTime(input: String): Pair<Int, Int>? {
-        // Priority: 상대 시간 "N분/시간 뒤"
-        val relativeTimePattern = Regex("""(\d+)\s*(분|시간)\s*뒤""")
+        // Priority: 상대 시간 "N분/시간 뒤(후)"
+        val relativeTimePattern = Regex("""(\d+)\s*(분|시간)\s*(?:뒤|후)""")
         relativeTimePattern.find(input)?.let { m ->
             val amount = m.groupValues[1].toInt()
             val unit = m.groupValues[2]
@@ -254,28 +280,41 @@ class TimeParser @Inject constructor() {
     /** 입력에서 시간/날짜 표현을 제거하고 제목만 반환 */
     private fun extractTitle(input: String, dateMatch: String?, timeMatchStr: String?): String {
         var result = input
-        val patternsToRemove = mutableListOf<String>()
 
-        if (dateMatch != null) patternsToRemove.add(Regex.escapeReplacement(dateMatch))
-        if (timeMatchStr != null) patternsToRemove.add(Regex.escapeReplacement(timeMatchStr))
-
-        // 상대 시간 패턴
-        val relTime = Regex("""(\d+)\s*(분|시간)\s*뒤""")
+        // 1. 상대 시간 패턴 ("N분 뒤에", "N시간 후에" 등) — 조사 포함
+        val relTime = Regex("""(\d+)\s*(?:분|시간)\s*(?:뒤|후)(?:에|쯤에?|쯤)?""")
         result = relTime.replace(result, "")
 
-        // 컨텍스트 + 시각 패턴
-        val contextHour = Regex("""(새벽|아침|오전|점심|낮|오후|저녁|밤)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?""")
+        // 2. 컨텍스트 + 숫자 시각 패턴 ("오후 3시에", "7시에" 등) — 조사 포함
+        val contextHour = Regex("""(?:새벽|아침|오전|점심|낮|오후|저녁|밤)?\s*\d{1,2}\s*시\s*(?:반|\d{1,2}\s*분)?(?:에|까지|부터|쯤)?""")
         result = contextHour.replace(result, "")
 
-        // 시간대 키워드 단독
-        val contextOnly = Regex("""(새벽|아침|오전|점심|낮|오후|저녁|밤)에?\s""")
+        // 3. 시간대 키워드 단독 ("저녁에", "아침에" 등)
+        val contextOnly = Regex("""(?:새벽|아침|오전|점심|낮|오후|저녁|밤)(?:에|에서|쯤)?(?=\s|$)""")
         result = contextOnly.replace(result, "")
 
-        // 날짜 패턴 제거
-        val datePat = Regex("""(\d{1,2})월\s*(\d{1,2})일|(\d{1,2})/(\d{1,2})|(글피|모레|내일|오늘)|(다음\s*주|이번\s*주)?\s*(월|화|수|목|금|토|일)요일?(까지)?""")
+        // 4. 날짜 패턴 (조사 포함: 까지/부터/에/안에 등)
+        val datePat = Regex(
+            """(?:\d{1,2}월\s*\d{1,2}일|\d{1,2}/\d{1,2}|글피|모레|내일|오늘|""" +
+            """(?:다음\s*주|다음주|이번\s*주|이번주)?\s*(?:월|화|수|목|금|토|일)요일?)""" +
+            """(?:까지는?|부터는?|에는?|에도|에서|에|쯤에?|쯤|안에)?"""
+        )
         result = datePat.replace(result, "")
 
-        return result.trim().trimStart('-', '~').trim()
+        // 5. "다음 주", "이번 주" 단독 (요일 없음) + 조사
+        val nextWeekPat = Regex("""(?:다음\s*주|다음주|이번\s*주|이번주)(?:까지는?|부터는?|에는?|에|쯤)?""")
+        result = nextWeekPat.replace(result, "")
+
+        // 6. 남은 조사/허사 찌꺼기 제거 (문장 앞쪽에 홀로 남은 경우)
+        //    (?=\s|$) 로 완전한 낱말인 경우에만 제거 (부분 매칭 방지)
+        val leftoverParticles = Regex("""^\s*(?:안에|쯤에|까지는|까지|부터는|부터|에는|에도|에서|에)(?=\s|$)\s*""")
+        result = leftoverParticles.replace(result, "")
+
+        // 7. 연속 공백 정리
+        result = result.replace(Regex("""\s+"""), " ").trim()
+
+        // 8. 제목이 비었으면 원본 fallback
+        return if (result.isBlank()) input.trim() else result
     }
 
     /** 시간 추출 결과와 매치된 원본 문자열 */

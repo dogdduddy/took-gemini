@@ -3,6 +3,7 @@ package com.took.data.local.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.took.domain.model.CalendarSyncStatus
 import com.took.domain.model.ParserType
 import com.took.domain.model.TaskStatus
 
@@ -14,6 +15,9 @@ data class TaskEntity(
     @ColumnInfo(name = "status") val status: TaskStatus = TaskStatus.BUFFERED,
     @ColumnInfo(name = "scheduled_at") val scheduledAt: Long? = null,
     @ColumnInfo(name = "calendar_event_id") val calendarEventId: String? = null,
+    @ColumnInfo(name = "calendar_sync_status") val calendarSyncStatus: CalendarSyncStatus = CalendarSyncStatus.PENDING,
+    @ColumnInfo(name = "calendar_last_attempt_at") val calendarLastAttemptAt: Long? = null,
+    @ColumnInfo(name = "calendar_retry_count") val calendarRetryCount: Int = 0,
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "completed_at") val completedAt: Long? = null,
     @ColumnInfo(name = "nag_count") val nagCount: Int = 0,

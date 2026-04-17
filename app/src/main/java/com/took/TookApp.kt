@@ -3,6 +3,7 @@ package com.took
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.took.notification.CalendarSyncRetryWorker
 import com.took.notification.LogUploadWorker
 import com.took.notification.NightReviewWorker
 import com.took.notification.NotificationHelper
@@ -29,5 +30,8 @@ class TookApp : Application(), Configuration.Provider {
 
         // 로그 업로드 WorkManager 등록 (서버 준비 전까지 no-op)
         LogUploadWorker.schedule(this)
+
+        // 캘린더 동기화 실패 재시도 (네트워크 연결 시 30분마다)
+        CalendarSyncRetryWorker.schedule(this)
     }
 }

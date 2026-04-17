@@ -36,14 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.took.domain.model.Task
 import com.took.domain.model.TaskStatus
-import com.took.notification.NagScheduler
 import com.took.presentation.common.theme.TookTheme
 import com.took.util.toDisplayDateTime
 import com.took.util.toDisplayTime
@@ -54,15 +52,7 @@ fun CaptureScreen(
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
-
-    // 스케줄 이벤트 → NagScheduler
-    LaunchedEffect(Unit) {
-        viewModel.scheduleEvent.collect { (taskId, scheduledAt) ->
-            NagScheduler.scheduleNag(context, taskId, scheduledAt)
-        }
-    }
 
     // 앱 진입 시 키보드 자동 포커스
     LaunchedEffect(Unit) {

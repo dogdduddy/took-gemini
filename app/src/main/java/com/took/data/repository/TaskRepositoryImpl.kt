@@ -1,19 +1,31 @@
 package com.took.data.repository
 
+import android.content.Context
 import com.took.data.local.dao.TaskDao
 import com.took.data.local.entity.TaskEntity
 import com.took.data.mapper.toDomain
+import com.took.data.remote.calendar.CalendarApiClient
+import com.took.di.ApplicationScope
+import com.took.domain.model.CalendarSyncStatus
 import com.took.domain.model.ParserType
 import com.took.domain.model.Task
+import com.took.domain.model.TaskStatus
 import com.took.domain.repository.TaskRepository
+import com.took.notification.NagScheduler
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class TaskRepositoryImpl @Inject constructor(
     private val taskDao: TaskDao,
+    private val calendarApiClient: CalendarApiClient,
+    @ApplicationContext private val context: Context,
+    @ApplicationScope private val externalScope: CoroutineScope,
 ) : TaskRepository {
 
     override suspend fun saveBuffered(
@@ -25,6 +37,7 @@ class TaskRepositoryImpl @Inject constructor(
             rawInput = rawInput,
             parsedTitle = parsedTitle,
             parserType = parserType,
+            calendarSyncStatus = CalendarSyncStatus.DISABLED,
         )
     )
 
@@ -33,15 +46,29 @@ class TaskRepositoryImpl @Inject constructor(
         parsedTitle: String,
         scheduledAt: Long,
         parserType: ParserType,
-    ): Long = taskDao.insert(
-        TaskEntity(
-            rawInput = rawInput,
-            parsedTitle = parsedTitle,
-            scheduledAt = scheduledAt,
-            parserType = parserType,
-            status = com.took.domain.model.TaskStatus.SCHEDULED,
+    ): Long {
+        // 1단계: 로컬 DB INSERT (동기, 즉시)
+        val taskId = taskDao.insert(
+            TaskEntity(
+                rawInput = rawInput,
+                parsedTitle = parsedTitle,
+                scheduledAt = scheduledAt,
+                parserType = parserType,
+                status = TaskStatus.SCHEDULED,
+                calendarSyncStatus = CalendarSyncStatus.PENDING,
+            )
         )
-    )
+
+        // 2단계: 내부 집요한 알림 예약 (동기, AlarmManager 즉시 등록)
+        NagScheduler.scheduleNag(context, taskId, scheduledAt)
+
+        // 3단계: Google Calendar 이벤트 생성 (비동기, 실패 허용)
+        externalScope.launch {
+            syncToCalendar(taskId, parsedTitle, scheduledAt)
+        }
+
+        return taskId
+    }
 
     override fun getBufferedTasks(): Flow<List<Task>> =
         taskDao.getBufferedTasks().map { list -> list.map { it.toDomain() } }
@@ -58,8 +85,19 @@ class TaskRepositoryImpl @Inject constructor(
     override suspend fun getActiveScheduledTasks(): List<Task> =
         taskDao.getActiveScheduledTasks().map { it.toDomain() }
 
-    override suspend fun updateToScheduled(id: Long, scheduledAt: Long, calendarEventId: String?) =
-        taskDao.updateToScheduled(id, scheduledAt, calendarEventId)
+    override suspend fun updateToScheduled(id: Long, scheduledAt: Long) {
+        // 1단계: DB 상태 업데이트 (BUFFERED → SCHEDULED, calendarSyncStatus = PENDING)
+        taskDao.updateToScheduled(id, scheduledAt)
+
+        // 2단계: 내부 집요한 알림 예약 (동기, 즉시)
+        NagScheduler.scheduleNag(context, id, scheduledAt)
+
+        // 3단계: Google Calendar 이벤트 생성 (비동기, 실패 허용)
+        val task = taskDao.getById(id)
+        externalScope.launch {
+            task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt) }
+        }
+    }
 
     override suspend fun complete(id: Long) = taskDao.complete(id)
 
@@ -70,4 +108,21 @@ class TaskRepositoryImpl @Inject constructor(
     override suspend fun incrementNagCount(id: Long) = taskDao.incrementNagCount(id)
 
     override suspend fun moveToBuffered(id: Long) = taskDao.moveToBuffered(id)
+
+    /**
+     * 캘린더 동기화를 시도하고 결과를 DB에 반영한다.
+     * 연결 안 됨 → DISABLED, 성공 → SYNCED, 실패 → FAILED (RetryWorker가 재시도)
+     */
+    suspend fun syncToCalendar(taskId: Long, title: String, scheduledAt: Long) {
+        if (!calendarApiClient.isConnected()) {
+            taskDao.updateCalendarSync(taskId, null, CalendarSyncStatus.DISABLED.name)
+            return
+        }
+        try {
+            val eventId = calendarApiClient.createEvent(title, scheduledAt)
+            taskDao.updateCalendarSync(taskId, eventId, CalendarSyncStatus.SYNCED.name)
+        } catch (e: Exception) {
+            taskDao.updateCalendarSync(taskId, null, CalendarSyncStatus.FAILED.name)
+        }
+    }
 }

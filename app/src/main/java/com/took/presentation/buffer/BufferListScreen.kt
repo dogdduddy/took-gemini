@@ -25,12 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.took.notification.NagScheduler
 import com.took.presentation.buffer.components.BufferTaskCard
 import com.took.presentation.buffer.components.DateTimePickerSheet
 import com.took.presentation.common.theme.TookTheme
@@ -41,7 +39,6 @@ fun BufferListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
 
     // 삭제 → Snackbar + Undo
     LaunchedEffect(Unit) {
@@ -54,13 +51,6 @@ fun BufferListScreen(
             if (result == SnackbarResult.ActionPerformed) {
                 viewModel.restoreTask(deletedTask.id)
             }
-        }
-    }
-
-    // 스케줄 이벤트 → NagScheduler
-    LaunchedEffect(Unit) {
-        viewModel.scheduleEvent.collect { (taskId, scheduledAt) ->
-            NagScheduler.scheduleNag(context, taskId, scheduledAt)
         }
     }
 

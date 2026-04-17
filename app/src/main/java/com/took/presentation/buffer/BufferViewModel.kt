@@ -2,7 +2,6 @@ package com.took.presentation.buffer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.took.data.remote.calendar.CalendarApiClient
 import com.took.domain.model.LogEvent
 import com.took.domain.model.Task
 import com.took.domain.usecase.DeleteTaskUseCase
@@ -30,15 +29,11 @@ class BufferViewModel @Inject constructor(
     private val getBufferedTasks: GetBufferedTasksUseCase,
     private val scheduleTaskUseCase: ScheduleTaskUseCase,
     private val deleteTaskUseCase: DeleteTaskUseCase,
-    private val calendarApiClient: CalendarApiClient,
     private val logEventUseCase: LogEventUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BufferUiState())
     val uiState: StateFlow<BufferUiState> = _uiState
-
-    private val _scheduleEvent = MutableSharedFlow<Pair<Long, Long>>()
-    val scheduleEvent = _scheduleEvent.asSharedFlow()
 
     private val _deletedTask = MutableSharedFlow<Task>()
     val deletedTask = _deletedTask.asSharedFlow()
@@ -67,13 +62,8 @@ class BufferViewModel @Inject constructor(
     fun scheduleWithTime(taskId: Long, scheduledAtMs: Long) {
         _uiState.update { it.copy(selectedTaskForPicker = null) }
         viewModelScope.launch {
-            val calendarEventId = if (calendarApiClient.isConnected()) {
-                val task = _uiState.value.tasks.find { it.id == taskId }
-                task?.let { calendarApiClient.createEvent(it.parsedTitle, scheduledAtMs) }
-            } else null
-
-            scheduleTaskUseCase(taskId, scheduledAtMs, calendarEventId)
-            _scheduleEvent.emit(Pair(taskId, scheduledAtMs))
+            // DB 업데이트 + 알림 예약 + 캘린더 동기화가 모두 repository에서 처리됨
+            scheduleTaskUseCase(taskId, scheduledAtMs)
         }
     }
 
