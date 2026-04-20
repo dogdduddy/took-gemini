@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.took.data.local.TookDatabase
+import com.took.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ class BufferMoveActionReceiver : BroadcastReceiver() {
                 database.taskDao().moveToBuffered(taskId)
                 NagScheduler.cancelNag(context, taskId)
                 NotificationHelper.cancelNagNotification(context, taskId)
+                WidgetUpdater.update(context)
             } finally {
                 pendingResult.finish()
             }

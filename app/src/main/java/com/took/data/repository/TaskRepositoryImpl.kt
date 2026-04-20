@@ -12,11 +12,13 @@ import com.took.domain.model.Task
 import com.took.domain.model.TaskStatus
 import com.took.domain.repository.TaskRepository
 import com.took.notification.NagScheduler
+import com.took.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,14 +34,18 @@ class TaskRepositoryImpl @Inject constructor(
         rawInput: String,
         parsedTitle: String,
         parserType: ParserType,
-    ): Long = taskDao.insert(
-        TaskEntity(
-            rawInput = rawInput,
-            parsedTitle = parsedTitle,
-            parserType = parserType,
-            calendarSyncStatus = CalendarSyncStatus.DISABLED,
+    ): Long {
+        val id = taskDao.insert(
+            TaskEntity(
+                rawInput = rawInput,
+                parsedTitle = parsedTitle,
+                parserType = parserType,
+                calendarSyncStatus = CalendarSyncStatus.DISABLED,
+            )
         )
-    )
+        WidgetUpdater.update(context)
+        return id
+    }
 
     override suspend fun saveScheduled(
         rawInput: String,
@@ -67,6 +73,7 @@ class TaskRepositoryImpl @Inject constructor(
             syncToCalendar(taskId, parsedTitle, scheduledAt)
         }
 
+        WidgetUpdater.update(context)
         return taskId
     }
 
@@ -76,8 +83,17 @@ class TaskRepositoryImpl @Inject constructor(
     override fun getScheduledTasks(): Flow<List<Task>> =
         taskDao.getScheduledTasks().map { list -> list.map { it.toDomain() } }
 
-    override fun getRecentCaptured(limit: Int): Flow<List<Task>> =
-        taskDao.getRecentTasks(limit).map { list -> list.map { it.toDomain() } }
+    override fun getRecentCaptured(limit: Int): Flow<List<Task>> {
+        val todayStart = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val tomorrowStart = todayStart + 24 * 60 * 60 * 1000L
+        return taskDao.getRecentTasks(limit, todayStart, tomorrowStart)
+            .map { list -> list.map { it.toDomain() } }
+    }
 
     override suspend fun getById(id: Long): Task? =
         taskDao.getById(id)?.toDomain()
@@ -97,17 +113,44 @@ class TaskRepositoryImpl @Inject constructor(
         externalScope.launch {
             task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt) }
         }
+
+        WidgetUpdater.update(context)
     }
 
-    override suspend fun complete(id: Long) = taskDao.complete(id)
+    override suspend fun reschedule(id: Long, scheduledAt: Long) {
+        taskDao.rescheduleTask(id, scheduledAt)
 
-    override suspend fun softDelete(id: Long) = taskDao.softDelete(id)
+        NagScheduler.scheduleNag(context, id, scheduledAt)
 
-    override suspend fun restore(id: Long) = taskDao.restore(id)
+        val task = taskDao.getById(id)
+        externalScope.launch {
+            task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt) }
+        }
+
+        WidgetUpdater.update(context)
+    }
+
+    override suspend fun complete(id: Long) {
+        taskDao.complete(id)
+        WidgetUpdater.update(context)
+    }
+
+    override suspend fun softDelete(id: Long) {
+        taskDao.softDelete(id)
+        WidgetUpdater.update(context)
+    }
+
+    override suspend fun restore(id: Long) {
+        taskDao.restore(id)
+        WidgetUpdater.update(context)
+    }
 
     override suspend fun incrementNagCount(id: Long) = taskDao.incrementNagCount(id)
 
-    override suspend fun moveToBuffered(id: Long) = taskDao.moveToBuffered(id)
+    override suspend fun moveToBuffered(id: Long) {
+        taskDao.moveToBuffered(id)
+        WidgetUpdater.update(context)
+    }
 
     override suspend fun snoozeTask(id: Long, snoozeMinutes: Int) {
         val snoozeUntil = System.currentTimeMillis() + snoozeMinutes * 60_000L

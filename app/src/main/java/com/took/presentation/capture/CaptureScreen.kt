@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.took.domain.model.Task
 import com.took.domain.model.TaskStatus
+import com.took.presentation.buffer.components.DateTimePickerSheet
 import com.took.presentation.common.theme.TookTheme
 import com.took.util.RelativeDateFormatter
 import kotlinx.coroutines.delay
@@ -127,6 +128,14 @@ fun CaptureScreen(
                         onComplete = { viewModel.completeTask(taskId) },
                     )
                 }
+            }
+
+            // 시간 재설정 바텀시트
+            uiState.rescheduleSheetTaskId?.let { taskId ->
+                DateTimePickerSheet(
+                    onDismiss = viewModel::dismissRescheduleSheet,
+                    onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
+                )
             }
         } else {
             Spacer(Modifier.weight(1f))

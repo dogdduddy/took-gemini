@@ -79,9 +79,20 @@ class CaptureViewModel @Inject constructor(
 
     fun snoozeTask(taskId: Long, minutes: Int) {
         dismissSnoozeSheet()
-        if (minutes <= 0) return // 버퍼 이동/재설정은 별도 처리
-        viewModelScope.launch {
-            taskRepository.snoozeTask(taskId, minutes)
+        when {
+            minutes == -2 -> {
+                _uiState.update { it.copy(rescheduleSheetTaskId = taskId) }
+            }
+            minutes == -1 -> {
+                viewModelScope.launch {
+                    taskRepository.moveToBuffered(taskId)
+                }
+            }
+            minutes > 0 -> {
+                viewModelScope.launch {
+                    taskRepository.snoozeTask(taskId, minutes)
+                }
+            }
         }
     }
 
@@ -89,6 +100,17 @@ class CaptureViewModel @Inject constructor(
         dismissSnoozeSheet()
         viewModelScope.launch {
             taskRepository.complete(taskId)
+        }
+    }
+
+    fun dismissRescheduleSheet() {
+        _uiState.update { it.copy(rescheduleSheetTaskId = null) }
+    }
+
+    fun rescheduleTask(taskId: Long, scheduledAt: Long) {
+        dismissRescheduleSheet()
+        viewModelScope.launch {
+            taskRepository.reschedule(taskId, scheduledAt)
         }
     }
 }

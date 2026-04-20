@@ -8,6 +8,7 @@ data class CaptureUiState(
     val recentTasks: List<Task> = emptyList(),
     val feedback: CaptureFeedback? = null,
     val snoozeSheetTaskId: Long? = null,
+    val rescheduleSheetTaskId: Long? = null,
 )
 
 sealed class CaptureFeedback {

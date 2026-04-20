@@ -59,11 +59,25 @@ object NotificationHelper {
     ) {
         val completePendingIntent = makeCompletePendingIntent(context, taskId, nagCount)
 
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("action", "view_task")
+            putExtra(EXTRA_TASK_ID, taskId)
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context,
+            (taskId * 10 + 9).toInt(),
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
         val builder = NotificationCompat.Builder(context, CHANNEL_NAG)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            .setContentIntent(tapPendingIntent)
+            .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
 
         when {

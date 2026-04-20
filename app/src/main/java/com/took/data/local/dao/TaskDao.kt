@@ -21,10 +21,18 @@ interface TaskDao {
     @Query("""
         SELECT * FROM tasks
         WHERE status != 'DELETED'
-        ORDER BY created_at DESC
+          AND (
+              created_at >= :todayStart
+              OR (status = 'SCHEDULED' AND scheduled_at >= :todayStart AND scheduled_at < :tomorrowStart)
+          )
+        ORDER BY
+            CASE
+                WHEN status = 'SCHEDULED' THEN scheduled_at
+                ELSE created_at
+            END DESC
         LIMIT :limit
     """)
-    fun getRecentTasks(limit: Int): Flow<List<TaskEntity>>
+    fun getRecentTasks(limit: Int, todayStart: Long, tomorrowStart: Long): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TaskEntity?
@@ -90,13 +98,15 @@ interface TaskDao {
     """)
     suspend fun snoozeTask(id: Long, snoozeUntil: Long, now: Long = System.currentTimeMillis())
 
-    /** 시간 재설정: scheduled_at 변경, snooze 상태 초기화 */
+    /** 시간 재설정: scheduled_at 변경, snooze 상태 초기화, 캘린더 재동기화 */
     @Query("""
         UPDATE tasks
         SET scheduled_at = :scheduledAt,
             snooze_count = 0,
             last_snoozed_at = NULL,
-            snooze_until = NULL
+            snooze_until = NULL,
+            calendar_sync_status = 'PENDING',
+            calendar_retry_count = 0
         WHERE id = :id
     """)
     suspend fun rescheduleTask(id: Long, scheduledAt: Long)
