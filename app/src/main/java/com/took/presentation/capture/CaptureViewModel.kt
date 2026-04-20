@@ -68,4 +68,27 @@ class CaptureViewModel @Inject constructor(
     fun clearFeedback() {
         _uiState.update { it.copy(feedback = null) }
     }
+
+    fun showSnoozeSheet(taskId: Long) {
+        _uiState.update { it.copy(snoozeSheetTaskId = taskId) }
+    }
+
+    fun dismissSnoozeSheet() {
+        _uiState.update { it.copy(snoozeSheetTaskId = null) }
+    }
+
+    fun snoozeTask(taskId: Long, minutes: Int) {
+        dismissSnoozeSheet()
+        if (minutes <= 0) return // 버퍼 이동/재설정은 별도 처리
+        viewModelScope.launch {
+            taskRepository.snoozeTask(taskId, minutes)
+        }
+    }
+
+    fun completeTask(taskId: Long) {
+        dismissSnoozeSheet()
+        viewModelScope.launch {
+            taskRepository.complete(taskId)
+        }
+    }
 }

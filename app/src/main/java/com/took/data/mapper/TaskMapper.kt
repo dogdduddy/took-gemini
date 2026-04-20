@@ -15,6 +15,9 @@ fun TaskEntity.toDomain(): Task = Task(
     nagCount = nagCount,
     lastNagAt = lastNagAt,
     parserType = parserType,
+    snoozeCount = snoozeCount,
+    lastSnoozedAt = lastSnoozedAt,
+    snoozeUntil = snoozeUntil,
 )
 
 fun Task.toEntity(): TaskEntity = TaskEntity(
@@ -29,4 +32,7 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     nagCount = nagCount,
     lastNagAt = lastNagAt,
     parserType = parserType,
+    snoozeCount = snoozeCount,
+    lastSnoozedAt = lastSnoozedAt,
+    snoozeUntil = snoozeUntil,
 )

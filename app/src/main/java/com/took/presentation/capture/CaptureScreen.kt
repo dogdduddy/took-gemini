@@ -3,8 +3,8 @@ package com.took.presentation.capture
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,32 +21,34 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.took.domain.model.Task
 import com.took.domain.model.TaskStatus
 import com.took.presentation.common.theme.TookTheme
-import com.took.util.toDisplayDateTime
-import com.took.util.toDisplayTime
+import com.took.util.RelativeDateFormatter
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureScreen(
     viewModel: CaptureViewModel = hiltViewModel(),
@@ -105,7 +107,25 @@ fun CaptureScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items(uiState.recentTasks, key = { it.id }) { task ->
-                    RecentTaskItem(task)
+                    RecentTaskItem(
+                        task = task,
+                        onTap = { viewModel.showSnoozeSheet(task.id) },
+                    )
+                }
+            }
+
+            // 스누즈 바텀시트
+            uiState.snoozeSheetTaskId?.let { taskId ->
+                val sheetState = rememberModalBottomSheetState()
+                val snoozeTask = uiState.recentTasks.find { it.id == taskId }
+                if (snoozeTask != null) {
+                    SnoozeBottomSheet(
+                        task = snoozeTask,
+                        sheetState = sheetState,
+                        onDismiss = viewModel::dismissSnoozeSheet,
+                        onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
+                        onComplete = { viewModel.completeTask(taskId) },
+                    )
                 }
             }
         } else {
@@ -154,7 +174,7 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
         Text(
             text = when (feedback) {
                 is CaptureFeedback.Scheduled ->
-                    "✅ ${feedback.title} — ${feedback.scheduledAt.toDisplayDateTime()}"
+                    "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}"
                 is CaptureFeedback.Buffered ->
                     "📋 ${feedback.title} — 버퍼에 저장"
             },
@@ -165,20 +185,31 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
 }
 
 @Composable
-private fun RecentTaskItem(task: Task) {
+private fun RecentTaskItem(task: Task, onTap: () -> Unit = {}) {
     val prefix = when (task.status) {
         TaskStatus.SCHEDULED -> "🗓 "
         TaskStatus.BUFFERED -> "📋 "
         TaskStatus.COMPLETED -> "✅ "
         TaskStatus.DELETED -> "🗑 "
     }
-    val timeLabel = task.scheduledAt?.toDisplayTime() ?: ""
+    val timeLabel = task.scheduledAt?.let { RelativeDateFormatter.format(it) } ?: ""
+    val snoozeLabel = if (task.snoozeCount > 0) " (미룸 ${task.snoozeCount}회)" else ""
+    val subtitle = buildString {
+        if (timeLabel.isNotEmpty()) append(timeLabel)
+        if (snoozeLabel.isNotEmpty()) append(snoozeLabel)
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         shape = MaterialTheme.shapes.small,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                enabled = task.status == TaskStatus.SCHEDULED,
+                onClick = onTap,
+            ),
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -186,14 +217,14 @@ private fun RecentTaskItem(task: Task) {
             Text(
                 text = "$prefix${task.parsedTitle}",
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.align(Alignment.CenterStart),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (timeLabel.isNotEmpty()) {
+            if (subtitle.isNotEmpty()) {
                 Text(
-                    text = timeLabel,
+                    text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.align(Alignment.CenterEnd),
                 )
             }
         }

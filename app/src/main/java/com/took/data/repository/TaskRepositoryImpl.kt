@@ -109,6 +109,12 @@ class TaskRepositoryImpl @Inject constructor(
 
     override suspend fun moveToBuffered(id: Long) = taskDao.moveToBuffered(id)
 
+    override suspend fun snoozeTask(id: Long, snoozeMinutes: Int) {
+        val snoozeUntil = System.currentTimeMillis() + snoozeMinutes * 60_000L
+        taskDao.snoozeTask(id, snoozeUntil)
+        NagScheduler.scheduleNag(context, id, snoozeUntil)
+    }
+
     /**
      * 캘린더 동기화를 시도하고 결과를 DB에 반영한다.
      * 연결 안 됨 → DISABLED, 성공 → SYNCED, 실패 → FAILED (RetryWorker가 재시도)

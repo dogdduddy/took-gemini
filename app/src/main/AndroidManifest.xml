@@ -49,6 +49,18 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notification.SnoozeActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notification.BufferMoveActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notification.KeepActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notification.BootReceiver"
             android:exported="true">
             <intent-filter>

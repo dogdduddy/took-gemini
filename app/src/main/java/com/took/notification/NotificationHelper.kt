@@ -16,6 +16,15 @@ object NotificationHelper {
 
     const val EXTRA_TASK_ID = "extra_task_id"
     const val EXTRA_NAG_COUNT = "extra_nag_count"
+    const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
+
+    // PendingIntent request code offsets (per taskId)
+    private const val RC_COMPLETE = 0
+    private const val RC_SNOOZE_30 = 1
+    private const val RC_SNOOZE_60 = 2
+    private const val RC_BUFFER_MOVE = 3
+    private const val RC_KEEP = 4
+    private const val RC_RESCHEDULE = 5
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -41,38 +50,144 @@ object NotificationHelper {
         manager.createNotificationChannel(reviewChannel)
     }
 
-    fun showNagNotification(context: Context, taskId: Long, title: String, nagCount: Int) {
-        val completeIntent = Intent(context, CompleteActionReceiver::class.java).apply {
-            putExtra(EXTRA_TASK_ID, taskId)
-            putExtra(EXTRA_NAG_COUNT, nagCount)
-        }
-        val completePendingIntent = PendingIntent.getBroadcast(
-            context,
-            taskId.toInt(),
-            completeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+    fun showNagNotification(
+        context: Context,
+        taskId: Long,
+        title: String,
+        nagCount: Int,
+        snoozeCount: Int = 0,
+    ) {
+        val completePendingIntent = makeCompletePendingIntent(context, taskId, nagCount)
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_NAG)
+        val builder = NotificationCompat.Builder(context, CHANNEL_NAG)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
-            .setContentText("완료 버튼을 눌러 처리하세요")
             .setOngoing(true)
             .setAutoCancel(false)
-            .addAction(
-                android.R.drawable.ic_menu_send,
-                "완료",
-                completePendingIntent,
-            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .build()
+
+        when {
+            snoozeCount >= 5 -> {
+                // 5회 이상: [버퍼로 이동] [유지]
+                builder.setContentText("몇 번이나 미뤘어요. 나중에 처리할까요?")
+                builder.addAction(
+                    android.R.drawable.ic_menu_agenda,
+                    "버퍼로 이동",
+                    makeBufferMovePendingIntent(context, taskId),
+                )
+                builder.addAction(
+                    android.R.drawable.ic_menu_rotate,
+                    "유지",
+                    makeKeepPendingIntent(context, taskId),
+                )
+            }
+            snoozeCount >= 3 -> {
+                // 3-4회: [시간 재설정] [완료]
+                builder.setContentText("미루기 횟수: ${snoozeCount}회. 시간을 다시 정할까요?")
+                builder.addAction(
+                    android.R.drawable.ic_menu_edit,
+                    "시간 재설정",
+                    makeReschedulePendingIntent(context, taskId),
+                )
+                builder.addAction(
+                    android.R.drawable.ic_menu_send,
+                    "완료",
+                    completePendingIntent,
+                )
+            }
+            else -> {
+                // 0-2회: [30분 뒤] [1시간 뒤] [완료]
+                builder.setContentText("완료하거나 미뤄주세요")
+                builder.addAction(
+                    android.R.drawable.ic_popup_reminder,
+                    "30분 뒤",
+                    makeSnoozePendingIntent(context, taskId, 30),
+                )
+                builder.addAction(
+                    android.R.drawable.ic_popup_reminder,
+                    "1시간 뒤",
+                    makeSnoozePendingIntent(context, taskId, 60),
+                )
+                builder.addAction(
+                    android.R.drawable.ic_menu_send,
+                    "완료",
+                    completePendingIntent,
+                )
+            }
+        }
 
         try {
             NotificationManagerCompat.from(context)
-                .notify(taskId.toInt(), notification)
+                .notify(taskId.toInt(), builder.build())
         } catch (_: SecurityException) {
             // 알림 권한 없음
         }
+    }
+
+    private fun makeCompletePendingIntent(context: Context, taskId: Long, nagCount: Int): PendingIntent {
+        val intent = Intent(context, CompleteActionReceiver::class.java).apply {
+            putExtra(EXTRA_TASK_ID, taskId)
+            putExtra(EXTRA_NAG_COUNT, nagCount)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (taskId * 10 + RC_COMPLETE).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun makeSnoozePendingIntent(context: Context, taskId: Long, minutes: Int): PendingIntent {
+        val rcOffset = if (minutes == 30) RC_SNOOZE_30 else RC_SNOOZE_60
+        val intent = Intent(context, SnoozeActionReceiver::class.java).apply {
+            putExtra(EXTRA_TASK_ID, taskId)
+            putExtra(EXTRA_SNOOZE_MINUTES, minutes)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (taskId * 10 + rcOffset).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun makeBufferMovePendingIntent(context: Context, taskId: Long): PendingIntent {
+        val intent = Intent(context, BufferMoveActionReceiver::class.java).apply {
+            putExtra(EXTRA_TASK_ID, taskId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (taskId * 10 + RC_BUFFER_MOVE).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun makeKeepPendingIntent(context: Context, taskId: Long): PendingIntent {
+        val intent = Intent(context, KeepActionReceiver::class.java).apply {
+            putExtra(EXTRA_TASK_ID, taskId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (taskId * 10 + RC_KEEP).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    fun makeReschedulePendingIntent(context: Context, taskId: Long): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra(EXTRA_TASK_ID, taskId)
+            putExtra("deeplink_action", "reschedule")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            (taskId * 10 + RC_RESCHEDULE).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     fun showNightReviewNotification(context: Context, bufferCount: Int) {

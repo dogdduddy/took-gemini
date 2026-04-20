@@ -51,6 +51,7 @@ class NagAlarmReceiver : BroadcastReceiver() {
                     taskId = taskId,
                     title = task.parsedTitle,
                     nagCount = task.nagCount,
+                    snoozeCount = task.snoozeCount,
                 )
 
                 // nag 카운트 증가

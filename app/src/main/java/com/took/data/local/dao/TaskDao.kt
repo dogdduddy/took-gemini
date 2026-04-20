@@ -80,6 +80,30 @@ interface TaskDao {
         now: Long = System.currentTimeMillis(),
     )
 
+    /** snoozeCount+1, lastSnoozedAt, snoozeUntil 업데이트 */
+    @Query("""
+        UPDATE tasks
+        SET snooze_count = snooze_count + 1,
+            last_snoozed_at = :now,
+            snooze_until = :snoozeUntil
+        WHERE id = :id
+    """)
+    suspend fun snoozeTask(id: Long, snoozeUntil: Long, now: Long = System.currentTimeMillis())
+
+    /** 시간 재설정: scheduled_at 변경, snooze 상태 초기화 */
+    @Query("""
+        UPDATE tasks
+        SET scheduled_at = :scheduledAt,
+            snooze_count = 0,
+            last_snoozed_at = NULL,
+            snooze_until = NULL
+        WHERE id = :id
+    """)
+    suspend fun rescheduleTask(id: Long, scheduledAt: Long)
+
+    @Query("SELECT snooze_count FROM tasks WHERE id = :id")
+    suspend fun getSnoozeCount(id: Long): Int
+
     /** 캘린더 동기화 실패한 예약 태스크 (재시도 대상, 최대 5회) */
     @Query("""
         SELECT * FROM tasks

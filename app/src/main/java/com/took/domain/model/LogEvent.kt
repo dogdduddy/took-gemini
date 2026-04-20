@@ -55,6 +55,14 @@ sealed class LogEvent {
         val nagCount: Int,
     ) : LogEvent()
 
+    data class TaskSnoozed(
+        override val timestamp: Long,
+        override val sessionId: String,
+        val taskId: Long,
+        val snoozeCount: Int,
+        val snoozeMinutes: Int,
+    ) : LogEvent()
+
     data class ParseFailure(
         override val timestamp: Long,
         override val sessionId: String,

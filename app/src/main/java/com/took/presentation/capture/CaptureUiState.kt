@@ -7,6 +7,7 @@ data class CaptureUiState(
     val isLoading: Boolean = false,
     val recentTasks: List<Task> = emptyList(),
     val feedback: CaptureFeedback? = null,
+    val snoozeSheetTaskId: Long? = null,
 )
 
 sealed class CaptureFeedback {

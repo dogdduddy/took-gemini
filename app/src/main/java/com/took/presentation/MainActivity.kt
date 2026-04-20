@@ -10,9 +10,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.took.domain.model.LogEvent
 import com.took.domain.usecase.LogEventUseCase
+import com.took.notification.NotificationHelper
 import com.took.presentation.common.BottomNavBar
 import com.took.presentation.common.theme.TookTheme
 import com.took.presentation.navigation.TookNavGraph
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var sessionTracker: SessionTracker
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var navController: NavController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +57,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TookTheme {
-                val navController = rememberNavController()
+                val navController = rememberNavController().also { this.navController = it }
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -73,6 +76,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        // 딥링크 처리 (알림/위젯 탭)
+        handleDeeplink(intent)
+    }
+
+    private fun handleDeeplink(intent: android.content.Intent) {
+        val action = intent.getStringExtra("deeplink_action") ?: return
+        val nav = navController ?: return
+        when (action) {
+            "reschedule" -> {
+                // 버퍼 화면으로 이동해 시간을 다시 설정
+                nav.navigate(Screen.Buffer.route) {
+                    launchSingleTop = true
+                }
+                // 알림 취소
+                val taskId = intent.getLongExtra(NotificationHelper.EXTRA_TASK_ID, -1L)
+                if (taskId != -1L) NotificationHelper.cancelNagNotification(this, taskId)
+            }
+            "view_task" -> {
+                nav.navigate(Screen.Capture.route) {
+                    launchSingleTop = true
+                }
+            }
+        }
     }
 }

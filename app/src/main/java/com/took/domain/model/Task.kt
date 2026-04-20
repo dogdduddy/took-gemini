@@ -12,4 +12,7 @@ data class Task(
     val nagCount: Int = 0,
     val lastNagAt: Long? = null,
     val parserType: ParserType = ParserType.LOCAL,
+    val snoozeCount: Int = 0,
+    val lastSnoozedAt: Long? = null,
+    val snoozeUntil: Long? = null,
 )

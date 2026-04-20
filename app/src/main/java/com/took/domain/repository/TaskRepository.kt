@@ -28,4 +28,5 @@ interface TaskRepository {
     suspend fun restore(id: Long)
     suspend fun incrementNagCount(id: Long)
     suspend fun moveToBuffered(id: Long)
+    suspend fun snoozeTask(id: Long, snoozeMinutes: Int)
 }

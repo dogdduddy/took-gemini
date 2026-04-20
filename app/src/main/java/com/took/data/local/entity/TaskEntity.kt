@@ -23,4 +23,7 @@ data class TaskEntity(
     @ColumnInfo(name = "nag_count") val nagCount: Int = 0,
     @ColumnInfo(name = "last_nag_at") val lastNagAt: Long? = null,
     @ColumnInfo(name = "parser_type") val parserType: ParserType = ParserType.LOCAL,
+    @ColumnInfo(name = "snooze_count") val snoozeCount: Int = 0,
+    @ColumnInfo(name = "last_snoozed_at") val lastSnoozedAt: Long? = null,
+    @ColumnInfo(name = "snooze_until") val snoozeUntil: Long? = null,
 )
