@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -37,11 +38,13 @@ fun DateTimePickerSheet(
 ) {
     var step by remember { mutableIntStateOf(1) }
 
+    val currentTime = Calendar.getInstance()
+
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = System.currentTimeMillis(),
     )
-    var selectedHour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
-    var selectedMinute by remember { mutableIntStateOf(0) }
+    var selectedHour by remember { mutableIntStateOf(currentTime.get(Calendar.HOUR_OF_DAY)) }
+    var selectedMinute by remember { mutableIntStateOf(currentTime.get(Calendar.MINUTE)) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
