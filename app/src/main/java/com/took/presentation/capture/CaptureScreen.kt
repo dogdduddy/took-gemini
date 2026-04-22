@@ -91,6 +91,19 @@ fun CaptureScreen(
 
         Spacer(Modifier.height(16.dp))
 
+        // 다가오는 일정 카드
+        UpcomingCard(
+            tasks = uiState.upcomingTasks,
+            beyondCount = uiState.upcomingBeyondCount,
+            isExpanded = uiState.isUpcomingExpanded,
+            onToggle = viewModel::toggleUpcoming,
+            onTaskTap = { viewModel.showSnoozeSheet(it) },
+        )
+
+        if (uiState.upcomingTasks.isNotEmpty() || uiState.upcomingBeyondCount > 0) {
+            Spacer(Modifier.height(12.dp))
+        }
+
         // 최근 캡처 목록 (최신이 아래)
         if (uiState.recentTasks.isNotEmpty()) {
             Text(
@@ -114,31 +127,31 @@ fun CaptureScreen(
                     )
                 }
             }
-
-            // 스누즈 바텀시트
-            uiState.snoozeSheetTaskId?.let { taskId ->
-                val sheetState = rememberModalBottomSheetState()
-                val snoozeTask = uiState.recentTasks.find { it.id == taskId }
-                if (snoozeTask != null) {
-                    SnoozeBottomSheet(
-                        task = snoozeTask,
-                        sheetState = sheetState,
-                        onDismiss = viewModel::dismissSnoozeSheet,
-                        onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
-                        onComplete = { viewModel.completeTask(taskId) },
-                    )
-                }
-            }
-
-            // 시간 재설정 바텀시트
-            uiState.rescheduleSheetTaskId?.let { taskId ->
-                DateTimePickerSheet(
-                    onDismiss = viewModel::dismissRescheduleSheet,
-                    onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
-                )
-            }
         } else {
             Spacer(Modifier.weight(1f))
+        }
+
+        // 스누즈 바텀시트
+        uiState.snoozeSheetTaskId?.let { taskId ->
+            val sheetState = rememberModalBottomSheetState()
+            val snoozeTask = (uiState.recentTasks + uiState.upcomingTasks).find { it.id == taskId }
+            if (snoozeTask != null) {
+                SnoozeBottomSheet(
+                    task = snoozeTask,
+                    sheetState = sheetState,
+                    onDismiss = viewModel::dismissSnoozeSheet,
+                    onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
+                    onComplete = { viewModel.completeTask(taskId) },
+                )
+            }
+        }
+
+        // 시간 재설정 바텀시트
+        uiState.rescheduleSheetTaskId?.let { taskId ->
+            DateTimePickerSheet(
+                onDismiss = viewModel::dismissRescheduleSheet,
+                onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
+            )
         }
 
         Spacer(Modifier.height(12.dp))

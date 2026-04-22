@@ -124,4 +124,20 @@ interface TaskDao {
         LIMIT 20
     """)
     suspend fun getCalendarSyncFailedTasks(): List<TaskEntity>
+
+    @Query("""
+        SELECT * FROM tasks
+        WHERE status = 'SCHEDULED'
+          AND scheduled_at >= :now
+          AND scheduled_at < :endTime
+        ORDER BY scheduled_at ASC
+    """)
+    fun getUpcomingTasks(now: Long, endTime: Long): Flow<List<TaskEntity>>
+
+    @Query("""
+        SELECT COUNT(*) FROM tasks
+        WHERE status = 'SCHEDULED'
+          AND scheduled_at >= :afterTime
+    """)
+    fun getUpcomingCountAfter(afterTime: Long): Flow<Int>
 }

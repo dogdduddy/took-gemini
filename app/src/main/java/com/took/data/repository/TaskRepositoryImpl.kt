@@ -158,6 +158,18 @@ class TaskRepositoryImpl @Inject constructor(
         NagScheduler.scheduleNag(context, id, snoozeUntil)
     }
 
+    override fun getUpcomingTasks(withinDays: Int): Flow<List<Task>> {
+        val now = System.currentTimeMillis()
+        val endTime = now + withinDays * 24 * 60 * 60 * 1000L
+        return taskDao.getUpcomingTasks(now, endTime)
+            .map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun getUpcomingCountBeyond(withinDays: Int): Flow<Int> {
+        val afterTime = System.currentTimeMillis() + withinDays * 24 * 60 * 60 * 1000L
+        return taskDao.getUpcomingCountAfter(afterTime)
+    }
+
     /**
      * 캘린더 동기화를 시도하고 결과를 DB에 반영한다.
      * 연결 안 됨 → DISABLED, 성공 → SYNCED, 실패 → FAILED (RetryWorker가 재시도)

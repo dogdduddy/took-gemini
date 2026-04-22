@@ -31,6 +31,16 @@ class CaptureViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            taskRepository.getUpcomingTasks().collect { tasks ->
+                _uiState.update { it.copy(upcomingTasks = tasks) }
+            }
+        }
+        viewModelScope.launch {
+            taskRepository.getUpcomingCountBeyond().collect { count ->
+                _uiState.update { it.copy(upcomingBeyondCount = count) }
+            }
+        }
+        viewModelScope.launch {
             logEventUseCase { ts, sid ->
                 LogEvent.ScreenViewed(timestamp = ts, sessionId = sid, screenName = "capture")
             }
@@ -67,6 +77,10 @@ class CaptureViewModel @Inject constructor(
 
     fun clearFeedback() {
         _uiState.update { it.copy(feedback = null) }
+    }
+
+    fun toggleUpcoming() {
+        _uiState.update { it.copy(isUpcomingExpanded = !it.isUpcomingExpanded) }
     }
 
     fun showSnoozeSheet(taskId: Long) {

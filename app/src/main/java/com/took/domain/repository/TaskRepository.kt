@@ -30,4 +30,7 @@ interface TaskRepository {
     suspend fun incrementNagCount(id: Long)
     suspend fun moveToBuffered(id: Long)
     suspend fun snoozeTask(id: Long, snoozeMinutes: Int)
+
+    fun getUpcomingTasks(withinDays: Int = 7): Flow<List<Task>>
+    fun getUpcomingCountBeyond(withinDays: Int = 7): Flow<Int>
 }
