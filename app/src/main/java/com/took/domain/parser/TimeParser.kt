@@ -8,19 +8,17 @@ import javax.inject.Singleton
 class TimeParser @Inject constructor() {
 
     companion object {
-        // 시간대 키워드 → 기본 시각 (시)
         private val TIME_KEYWORD_HOUR = mapOf(
             "새벽" to 3,
             "아침" to 8,
-            "오전" to 10,   // 오전 단독은 10시 기본
+            "오전" to 10,
             "점심" to 12,
             "낮" to 13,
-            "오후" to 15,   // 오후 단독은 15시 기본
+            "오후" to 15,
             "저녁" to 19,
             "밤" to 21,
         )
 
-        // LLM 폴백이 필요한 상대적 이벤트 표현
         private val FALLBACK_PATTERNS = listOf(
             Regex("""퇴근\s*후"""),
             Regex("""퇴근하고"""),
@@ -35,6 +33,9 @@ class TimeParser @Inject constructor() {
             Regex("""업무\s*후"""),
         )
 
+        // 숫자 기반 명시적 시간 표현 (키워드 단독 제외)
+        private val EXPLICIT_NUMERIC_TIME = Regex("""\d+\s*(?:분|시간)\s*(?:뒤|후)|\d{1,2}\s*시""")
+
         private val DAY_OF_WEEK_MAP = mapOf(
             "월" to Calendar.MONDAY,
             "화" to Calendar.TUESDAY,
@@ -48,43 +49,95 @@ class TimeParser @Inject constructor() {
         private const val DEFAULT_HOUR = 10
         private const val DEFAULT_MINUTE = 0
 
-        /**
-         * 시간 표현 제거 후 남는 조사/접속 표현.
-         * 긴 표현이 앞에 와야 올바르게 매칭됨.
-         */
         private val TIME_PARTICLES = listOf(
             "안에", "까지는", "까지", "부터는", "부터",
             "에는", "에도", "에서", "쯤에", "에", "쯤",
         )
     }
 
-    fun parse(input: String): TimeParseResult {
+    /**
+     * @param segmentResolver 생활 구간 리졸버. null이면 구간 매칭을 건너뜀.
+     */
+    fun parse(input: String, segmentResolver: LifeSegmentResolver? = null): TimeParseResult {
         val trimmed = input.trim()
-        if (trimmed.isBlank()) return TimeParseResult.Buffered("")
-
-        // 0. LLM 폴백 필요한 패턴 먼저 확인
-        for (pattern in FALLBACK_PATTERNS) {
-            val match = pattern.find(trimmed)
-            if (match != null) {
-                return TimeParseResult.NeedsFallback(trimmed, match.value)
-            }
-        }
+        if (trimmed.isBlank()) return TimeParseResult.Buffered(trimmed)
 
         val now = Calendar.getInstance()
 
-        // 날짜와 시간을 순서대로 추출
+        // 0. FALLBACK_PATTERNS 먼저 확인 (키워드 탐욕 매칭 방지)
+        val fallbackMatch = FALLBACK_PATTERNS.firstNotNullOfOrNull { it.find(trimmed) }
+
+        if (fallbackMatch != null) {
+            if (segmentResolver != null) {
+                // 입력에 숫자 기반 명시적 시간이 있으면 그 시간이 우선
+                if (EXPLICIT_NUMERIC_TIME.containsMatchIn(trimmed)) {
+                    val dateExtraction = extractDate(trimmed, now)
+                    val timeExtraction = extractTime(trimmed)
+                    if (timeExtraction != null) {
+                        val resultCal = buildResultCal(now, dateExtraction, timeExtraction)
+                        val rawTitle = extractTitle(
+                            trimmed,
+                            dateExtraction?.second,
+                            findTimeMatchInInput(trimmed, timeExtraction.first, timeExtraction.second),
+                        )
+                        val finalTitle = segmentResolver.stripTrigger(rawTitle)
+                        return TimeParseResult.Scheduled(
+                            title = finalTitle.ifBlank { trimmed },
+                            scheduledAt = resultCal.timeInMillis,
+                        )
+                    }
+                }
+                // 명시적 시간 없음 → 생활 구간 매칭
+                val segmentMatch = segmentResolver.resolve(trimmed)
+                if (segmentMatch != null) {
+                    return TimeParseResult.Scheduled(
+                        title = segmentMatch.title.ifBlank { trimmed },
+                        scheduledAt = segmentMatch.scheduledAt,
+                        confidence = if (segmentMatch.isPremiumAccuracy) 0.95f else 0.8f,
+                    )
+                }
+            }
+            return TimeParseResult.NeedsFallback(trimmed, fallbackMatch.value)
+        }
+
+        // 1. 날짜/시간 파싱
         val dateExtraction = extractDate(trimmed, now)
         val timeExtraction = extractTime(trimmed)
 
-        val hasDate = dateExtraction != null
-        val hasTime = timeExtraction != null
-
-        if (!hasDate && !hasTime) {
-            return TimeParseResult.Buffered(trimmed)
+        if (dateExtraction != null || timeExtraction != null) {
+            val resultCal = buildResultCal(now, dateExtraction, timeExtraction)
+            val title = extractTitle(trimmed, dateExtraction?.second, timeExtraction?.let { (h, m) ->
+                findTimeMatchInInput(trimmed, h, m)
+            })
+            return TimeParseResult.Scheduled(
+                title = title.ifBlank { trimmed },
+                scheduledAt = resultCal.timeInMillis,
+            )
         }
 
-        // 날짜와 시간을 결합
+        // 2. 생활 구간 매칭 (FALLBACK_PATTERNS에 없는 트리거)
+        if (segmentResolver != null) {
+            val segmentMatch = segmentResolver.resolve(trimmed)
+            if (segmentMatch != null) {
+                return TimeParseResult.Scheduled(
+                    title = segmentMatch.title.ifBlank { trimmed },
+                    scheduledAt = segmentMatch.scheduledAt,
+                    confidence = if (segmentMatch.isPremiumAccuracy) 0.95f else 0.8f,
+                )
+            }
+        }
+
+        return TimeParseResult.Buffered(trimmed)
+    }
+
+    private fun buildResultCal(
+        now: Calendar,
+        dateExtraction: Pair<Calendar, String>?,
+        timeExtraction: Pair<Int, Int>?,
+    ): Calendar {
         val resultCal = Calendar.getInstance()
+        val hasDate = dateExtraction != null
+        val hasTime = timeExtraction != null
 
         if (hasDate) {
             val (targetCal, _) = dateExtraction!!
@@ -100,28 +153,17 @@ class TimeParser @Inject constructor() {
             resultCal.set(Calendar.SECOND, 0)
             resultCal.set(Calendar.MILLISECOND, 0)
         } else {
-            // 시간 없이 날짜만 → 기본 10:00
             resultCal.set(Calendar.HOUR_OF_DAY, DEFAULT_HOUR)
             resultCal.set(Calendar.MINUTE, DEFAULT_MINUTE)
             resultCal.set(Calendar.SECOND, 0)
             resultCal.set(Calendar.MILLISECOND, 0)
         }
 
-        // 날짜 없이 시간만 → 이미 지났으면 내일
-        if (!hasDate && hasTime) {
-            if (resultCal.timeInMillis <= now.timeInMillis) {
-                resultCal.add(Calendar.DAY_OF_MONTH, 1)
-            }
+        if (!hasDate && hasTime && resultCal.timeInMillis <= now.timeInMillis) {
+            resultCal.add(Calendar.DAY_OF_MONTH, 1)
         }
 
-        val title = extractTitle(trimmed, dateExtraction?.second, timeExtraction?.let { (h, m) ->
-            findTimeMatchInInput(trimmed, h, m)
-        })
-
-        return TimeParseResult.Scheduled(
-            title = title.ifBlank { trimmed },
-            scheduledAt = resultCal.timeInMillis,
-        )
+        return resultCal
     }
 
     /** 날짜 표현 추출. Pair<목표Calendar, 매치된 문자열> */
@@ -195,7 +237,6 @@ class TimeParser @Inject constructor() {
         nextWeekPattern.find(input)?.let { m ->
             val cal = Calendar.getInstance()
             val todayDow = cal.get(Calendar.DAY_OF_WEEK)
-            // 다음 주 월요일 기본
             val daysToNextMonday = (Calendar.MONDAY - todayDow + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, if (daysToNextMonday == 0) 7 else daysToNextMonday + 7)
             return Pair(cal, m.value)
@@ -205,7 +246,6 @@ class TimeParser @Inject constructor() {
         thisWeekPattern.find(input)?.let { m ->
             val cal = Calendar.getInstance()
             val todayDow = cal.get(Calendar.DAY_OF_WEEK)
-            // 이번 주 금요일 기본
             val daysToFriday = (Calendar.FRIDAY - todayDow + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, if (daysToFriday == 0) 7 else daysToFriday)
             return Pair(cal, m.value)
@@ -216,7 +256,6 @@ class TimeParser @Inject constructor() {
 
     /** 시간 표현 추출. Pair<hour, minute> */
     private fun extractTime(input: String): Pair<Int, Int>? {
-        // Priority: 상대 시간 "N분/시간 뒤(후)"
         val relativeTimePattern = Regex("""(\d+)\s*(분|시간)\s*(?:뒤|후)""")
         relativeTimePattern.find(input)?.let { m ->
             val amount = m.groupValues[1].toInt()
@@ -229,7 +268,6 @@ class TimeParser @Inject constructor() {
             return Pair(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         }
 
-        // 오전/오후/시간대 키워드 + 숫자 시각
         val contextHourPattern = Regex("""(새벽|아침|오전|점심|낮|오후|저녁|밤)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?""")
         contextHourPattern.find(input)?.let { m ->
             val context = m.groupValues[1]
@@ -244,7 +282,6 @@ class TimeParser @Inject constructor() {
             return Pair(adjustedHour, minute)
         }
 
-        // 시간대 키워드만 ("저녁에 운동", "아침에 약")
         val contextOnlyPattern = Regex("""(새벽|아침|오전|점심|낮|오후|저녁|밤)에?\s""")
         contextOnlyPattern.find(input)?.let { m ->
             val context = m.groupValues[1]
@@ -255,13 +292,9 @@ class TimeParser @Inject constructor() {
         return null
     }
 
-    /**
-     * 시간대 컨텍스트와 숫자를 결합해 24시간제 시각 반환.
-     * "7시" 단독 → 19시 (PM 우선)
-     */
     private fun adjustHour(hour: Int, context: String): Int {
         return when {
-            hour >= 13 -> hour  // 이미 24시간제
+            hour >= 13 -> hour
             context in listOf("오후", "저녁", "밤", "낮") -> {
                 if (hour == 12) 12 else hour + 12
             }
@@ -270,7 +303,6 @@ class TimeParser @Inject constructor() {
             }
             context == "점심" -> 12
             context.isEmpty() -> {
-                // 컨텍스트 없음: 1~9시는 PM 우선
                 if (hour in 1..9) hour + 12 else hour
             }
             else -> hour
@@ -281,19 +313,15 @@ class TimeParser @Inject constructor() {
     private fun extractTitle(input: String, dateMatch: String?, timeMatchStr: String?): String {
         var result = input
 
-        // 1. 상대 시간 패턴 ("N분 뒤에", "N시간 후에" 등) — 조사 포함
         val relTime = Regex("""(\d+)\s*(?:분|시간)\s*(?:뒤|후)(?:에|쯤에?|쯤)?""")
         result = relTime.replace(result, "")
 
-        // 2. 컨텍스트 + 숫자 시각 패턴 ("오후 3시에", "7시에" 등) — 조사 포함
         val contextHour = Regex("""(?:새벽|아침|오전|점심|낮|오후|저녁|밤)?\s*\d{1,2}\s*시\s*(?:반|\d{1,2}\s*분)?(?:에|까지|부터|쯤)?""")
         result = contextHour.replace(result, "")
 
-        // 3. 시간대 키워드 단독 ("저녁에", "아침에" 등)
         val contextOnly = Regex("""(?:새벽|아침|오전|점심|낮|오후|저녁|밤)(?:에|에서|쯤)?(?=\s|$)""")
         result = contextOnly.replace(result, "")
 
-        // 4. 날짜 패턴 (조사 포함: 까지/부터/에/안에 등)
         val datePat = Regex(
             """(?:\d{1,2}월\s*\d{1,2}일|\d{1,2}/\d{1,2}|글피|모레|내일|오늘|""" +
             """(?:다음\s*주|다음주|이번\s*주|이번주)?\s*(?:월|화|수|목|금|토|일)요일?)""" +
@@ -301,19 +329,14 @@ class TimeParser @Inject constructor() {
         )
         result = datePat.replace(result, "")
 
-        // 5. "다음 주", "이번 주" 단독 (요일 없음) + 조사
         val nextWeekPat = Regex("""(?:다음\s*주|다음주|이번\s*주|이번주)(?:까지는?|부터는?|에는?|에|쯤)?""")
         result = nextWeekPat.replace(result, "")
 
-        // 6. 남은 조사/허사 찌꺼기 제거 (문장 앞쪽에 홀로 남은 경우)
-        //    (?=\s|$) 로 완전한 낱말인 경우에만 제거 (부분 매칭 방지)
         val leftoverParticles = Regex("""^\s*(?:안에|쯤에|까지는|까지|부터는|부터|에는|에도|에서|에)(?=\s|$)\s*""")
         result = leftoverParticles.replace(result, "")
 
-        // 7. 연속 공백 정리
         result = result.replace(Regex("""\s+"""), " ").trim()
 
-        // 8. 제목이 비었으면 원본 fallback
         return if (result.isBlank()) input.trim() else result
     }
 
