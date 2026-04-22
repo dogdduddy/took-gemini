@@ -3,11 +3,15 @@ package com.took.domain.usecase
 import com.took.data.local.UserPreferences
 import com.took.domain.model.LogEvent
 import com.took.domain.model.ParserType
+import com.took.domain.model.RecurrenceRule
+import com.took.domain.model.RecurrenceType
 import com.took.domain.parser.LifeSegmentResolver
 import com.took.domain.parser.TimeParseResult
 import com.took.domain.parser.TimeParser
 import com.took.domain.repository.LlmParserRepository
 import com.took.domain.repository.TaskRepository
+import java.util.Calendar
+import java.util.UUID
 import javax.inject.Inject
 
 class CaptureTaskUseCase @Inject constructor(
@@ -23,20 +27,15 @@ class CaptureTaskUseCase @Inject constructor(
 
         val startTime = System.currentTimeMillis()
 
-        // LifeSchedule 로드 + Resolver 생성 (설정된 경우에만)
         val schedule = userPreferences.getLifeScheduleSync()
+        val isPremium = userPreferences.getIsPremiumSync()
         val segmentResolver = if (schedule.isConfigured) {
-            val isPremium = userPreferences.getIsPremiumSync()
             LifeSegmentResolver(schedule, isPremium)
-        } else {
-            null
-        }
+        } else null
 
-        // 1. 로컬 파싱 (생활 구간 매칭 포함)
         var parseResult: TimeParseResult = timeParser.parse(trimmed, segmentResolver)
         var parserUsed = ParserType.LOCAL
 
-        // 2. 필요 시 LLM 폴백
         if (parseResult is TimeParseResult.NeedsFallback) {
             val fallbackHint = (parseResult as TimeParseResult.NeedsFallback).hint
             logEventUseCase { ts, sid ->
@@ -53,16 +52,39 @@ class CaptureTaskUseCase @Inject constructor(
 
         val parseDuration = System.currentTimeMillis() - startTime
 
-        // 3. 저장
+        val detectedRule = (parseResult as? TimeParseResult.Scheduled)?.recurrenceRule
+        val effectiveRule = if (detectedRule != null && !isPremium) null else detectedRule
+
         val result: CaptureResult = when (val pr = parseResult) {
             is TimeParseResult.Scheduled -> {
+                val recurrenceGroupId = if (effectiveRule != null) UUID.randomUUID().toString() else null
                 val id = taskRepository.saveScheduled(
                     rawInput = trimmed,
                     parsedTitle = pr.title,
                     scheduledAt = pr.scheduledAt,
                     parserType = parserUsed,
+                    recurrenceRule = effectiveRule,
+                    recurrenceGroupId = recurrenceGroupId,
                 )
-                CaptureResult.Scheduled(id, pr.title, pr.scheduledAt)
+
+                when {
+                    detectedRule != null && effectiveRule == null ->
+                        CaptureResult.ScheduledWithPremiumHint(
+                            id = id,
+                            title = pr.title,
+                            scheduledAt = pr.scheduledAt,
+                            hintMessage = "반복 일정은 프리미엄 기능이에요. 이번만 단발성으로 등록했어요.",
+                        )
+                    effectiveRule != null ->
+                        CaptureResult.ScheduledRecurring(
+                            id = id,
+                            title = pr.title,
+                            scheduledAt = pr.scheduledAt,
+                            recurrenceDescription = describeRecurrence(effectiveRule),
+                        )
+                    else ->
+                        CaptureResult.Scheduled(id, pr.title, pr.scheduledAt)
+                }
             }
             is TimeParseResult.Buffered -> {
                 val id = taskRepository.saveBuffered(
@@ -73,7 +95,6 @@ class CaptureTaskUseCase @Inject constructor(
                 CaptureResult.Buffered(id, pr.title)
             }
             is TimeParseResult.NeedsFallback -> {
-                // LLM 폴백도 실패 → 버퍼
                 val id = taskRepository.saveBuffered(
                     rawInput = trimmed,
                     parsedTitle = pr.title,
@@ -83,7 +104,6 @@ class CaptureTaskUseCase @Inject constructor(
             }
         }
 
-        // 4. 로그 (fire-and-forget)
         logEventUseCase { ts, sid ->
             LogEvent.TaskCaptured(
                 timestamp = ts,
@@ -92,14 +112,46 @@ class CaptureTaskUseCase @Inject constructor(
                 parsedTitle = when (result) {
                     is CaptureResult.Scheduled -> result.title
                     is CaptureResult.Buffered -> result.title
+                    is CaptureResult.ScheduledRecurring -> result.title
+                    is CaptureResult.ScheduledWithPremiumHint -> result.title
                     is CaptureResult.Empty -> ""
                 },
-                hadTimeInfo = result is CaptureResult.Scheduled,
+                hadTimeInfo = result is CaptureResult.Scheduled
+                    || result is CaptureResult.ScheduledRecurring
+                    || result is CaptureResult.ScheduledWithPremiumHint,
                 parserUsed = parserUsed,
                 parseDurationMs = parseDuration,
             )
         }
 
         return result
+    }
+
+    private fun describeRecurrence(rule: RecurrenceRule): String {
+        return when (rule.type) {
+            RecurrenceType.DAILY -> "매일"
+            RecurrenceType.WEEKLY -> {
+                val dayNames = rule.daysOfWeek.sorted().map { dow ->
+                    when (dow) {
+                        Calendar.SUNDAY -> "일"
+                        Calendar.MONDAY -> "월"
+                        Calendar.TUESDAY -> "화"
+                        Calendar.WEDNESDAY -> "수"
+                        Calendar.THURSDAY -> "목"
+                        Calendar.FRIDAY -> "금"
+                        Calendar.SATURDAY -> "토"
+                        else -> ""
+                    }
+                }
+                val prefix = if (rule.interval == 1) "매주" else "격주"
+                val nameSet = dayNames.toSet()
+                when {
+                    nameSet == setOf("토", "일") -> "${prefix} 주말"
+                    nameSet == setOf("월", "화", "수", "목", "금") -> "${prefix} 평일"
+                    else -> "$prefix ${dayNames.joinToString("·")}요일"
+                }
+            }
+            RecurrenceType.MONTHLY -> "매달 ${rule.dayOfMonth}일"
+        }
     }
 }

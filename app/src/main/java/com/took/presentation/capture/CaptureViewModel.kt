@@ -68,6 +68,14 @@ class CaptureViewModel @Inject constructor(
                             CaptureFeedback.Scheduled(result.title, result.scheduledAt)
                         is CaptureResult.Buffered ->
                             CaptureFeedback.Buffered(result.title)
+                        is CaptureResult.ScheduledRecurring ->
+                            CaptureFeedback.ScheduledRecurring(
+                                result.title, result.scheduledAt, result.recurrenceDescription,
+                            )
+                        is CaptureResult.ScheduledWithPremiumHint ->
+                            CaptureFeedback.ScheduledWithPremiumHint(
+                                result.title, result.scheduledAt, result.hintMessage,
+                            )
                         is CaptureResult.Empty -> null
                     },
                 )
@@ -125,6 +133,18 @@ class CaptureViewModel @Inject constructor(
         dismissRescheduleSheet()
         viewModelScope.launch {
             taskRepository.reschedule(taskId, scheduledAt)
+        }
+    }
+
+    fun stopRecurrence(taskId: Long) {
+        viewModelScope.launch {
+            taskRepository.stopRecurrence(taskId)
+        }
+    }
+
+    fun deleteRecurrenceGroup(taskId: Long) {
+        viewModelScope.launch {
+            taskRepository.deleteRecurrenceGroup(taskId)
         }
     }
 }

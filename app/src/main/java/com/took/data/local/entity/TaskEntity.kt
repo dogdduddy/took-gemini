@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.took.domain.model.CalendarSyncStatus
 import com.took.domain.model.ParserType
+import com.took.domain.model.RecurrenceRule
 import com.took.domain.model.TaskStatus
 
 @Entity(tableName = "tasks")
@@ -26,4 +27,6 @@ data class TaskEntity(
     @ColumnInfo(name = "snooze_count") val snoozeCount: Int = 0,
     @ColumnInfo(name = "last_snoozed_at") val lastSnoozedAt: Long? = null,
     @ColumnInfo(name = "snooze_until") val snoozeUntil: Long? = null,
+    @ColumnInfo(name = "recurrence_rule") val recurrenceRule: RecurrenceRule? = null,
+    @ColumnInfo(name = "recurrence_group_id") val recurrenceGroupId: String? = null,
 )

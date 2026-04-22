@@ -18,6 +18,8 @@ fun TaskEntity.toDomain(): Task = Task(
     snoozeCount = snoozeCount,
     lastSnoozedAt = lastSnoozedAt,
     snoozeUntil = snoozeUntil,
+    recurrenceRule = recurrenceRule,
+    recurrenceGroupId = recurrenceGroupId,
 )
 
 fun Task.toEntity(): TaskEntity = TaskEntity(
@@ -35,4 +37,6 @@ fun Task.toEntity(): TaskEntity = TaskEntity(
     snoozeCount = snoozeCount,
     lastSnoozedAt = lastSnoozedAt,
     snoozeUntil = snoozeUntil,
+    recurrenceRule = recurrenceRule,
+    recurrenceGroupId = recurrenceGroupId,
 )

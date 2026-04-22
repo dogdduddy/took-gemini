@@ -140,4 +140,15 @@ interface TaskDao {
           AND scheduled_at >= :afterTime
     """)
     fun getUpcomingCountAfter(afterTime: Long): Flow<Int>
+
+    @Query("UPDATE tasks SET recurrence_rule = NULL, recurrence_group_id = NULL WHERE id = :taskId")
+    suspend fun removeRecurrence(taskId: Long)
+
+    @Query("""
+        DELETE FROM tasks
+        WHERE recurrence_group_id = :groupId
+          AND status = 'SCHEDULED'
+          AND id != :currentTaskId
+    """)
+    suspend fun deleteOtherRecurrenceInstances(groupId: String, currentTaskId: Long)
 }

@@ -1,11 +1,14 @@
 package com.took.data.local.converter
 
 import androidx.room.TypeConverter
+import com.squareup.moshi.Moshi
 import com.took.domain.model.CalendarSyncStatus
 import com.took.domain.model.ParserType
+import com.took.domain.model.RecurrenceRule
 import com.took.domain.model.TaskStatus
 
 class Converters {
+
     @TypeConverter
     fun fromTaskStatus(status: TaskStatus): String = status.name
 
@@ -23,4 +26,25 @@ class Converters {
 
     @TypeConverter
     fun toCalendarSyncStatus(value: String): CalendarSyncStatus = CalendarSyncStatus.valueOf(value)
+
+    @TypeConverter
+    fun fromRecurrenceRule(json: String?): RecurrenceRule? {
+        if (json == null) return null
+        return try {
+            recurrenceRuleAdapter.fromJson(json)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    @TypeConverter
+    fun toRecurrenceRule(rule: RecurrenceRule?): String? {
+        if (rule == null) return null
+        return recurrenceRuleAdapter.toJson(rule)
+    }
+
+    companion object {
+        private val moshi = Moshi.Builder().build()
+        private val recurrenceRuleAdapter = moshi.adapter(RecurrenceRule::class.java)
+    }
 }

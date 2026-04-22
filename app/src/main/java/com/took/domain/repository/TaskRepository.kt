@@ -1,6 +1,7 @@
 package com.took.domain.repository
 
 import com.took.domain.model.ParserType
+import com.took.domain.model.RecurrenceRule
 import com.took.domain.model.Task
 import kotlinx.coroutines.flow.Flow
 
@@ -11,6 +12,8 @@ interface TaskRepository {
         parsedTitle: String,
         scheduledAt: Long,
         parserType: ParserType,
+        recurrenceRule: RecurrenceRule? = null,
+        recurrenceGroupId: String? = null,
     ): Long
 
     fun getBufferedTasks(): Flow<List<Task>>
@@ -33,4 +36,10 @@ interface TaskRepository {
 
     fun getUpcomingTasks(withinDays: Int = 7): Flow<List<Task>>
     fun getUpcomingCountBeyond(withinDays: Int = 7): Flow<Int>
+
+    /** 반복 중단: recurrenceRule 삭제 (현재 태스크는 단발성으로 유지) */
+    suspend fun stopRecurrence(taskId: Long)
+
+    /** 반복 그룹 전체 삭제: 현재 태스크 + 같은 그룹의 미래 인스턴스 전부 */
+    suspend fun deleteRecurrenceGroup(taskId: Long)
 }

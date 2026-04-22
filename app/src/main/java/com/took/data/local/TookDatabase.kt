@@ -11,7 +11,7 @@ import com.took.data.local.entity.TaskEntity
 
 @Database(
     entities = [TaskEntity::class, LogEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)

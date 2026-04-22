@@ -142,6 +142,8 @@ fun CaptureScreen(
                     onDismiss = viewModel::dismissSnoozeSheet,
                     onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
                     onComplete = { viewModel.completeTask(taskId) },
+                    onStopRecurrence = { viewModel.stopRecurrence(taskId) },
+                    onDeleteRecurrenceGroup = { viewModel.deleteRecurrenceGroup(taskId) },
                 )
             }
         }
@@ -189,6 +191,8 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
             containerColor = when (feedback) {
                 is CaptureFeedback.Scheduled -> MaterialTheme.colorScheme.secondaryContainer
                 is CaptureFeedback.Buffered -> MaterialTheme.colorScheme.tertiaryContainer
+                is CaptureFeedback.ScheduledRecurring -> MaterialTheme.colorScheme.secondaryContainer
+                is CaptureFeedback.ScheduledWithPremiumHint -> MaterialTheme.colorScheme.secondaryContainer
             }
         ),
         modifier = Modifier.fillMaxWidth(),
@@ -199,6 +203,10 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
                     "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}"
                 is CaptureFeedback.Buffered ->
                     "📋 ${feedback.title} — 버퍼에 저장"
+                is CaptureFeedback.ScheduledRecurring ->
+                    "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 알림 ${RelativeDateFormatter.format(feedback.scheduledAt)}"
+                is CaptureFeedback.ScheduledWithPremiumHint ->
+                    "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}\n${feedback.hintMessage}"
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
@@ -209,7 +217,7 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
 @Composable
 private fun RecentTaskItem(task: Task, onTap: () -> Unit = {}) {
     val prefix = when (task.status) {
-        TaskStatus.SCHEDULED -> "🗓 "
+        TaskStatus.SCHEDULED -> if (task.recurrenceRule != null) "🔁 " else "🗓 "
         TaskStatus.BUFFERED -> "📋 "
         TaskStatus.COMPLETED -> "✅ "
         TaskStatus.DELETED -> "🗑 "

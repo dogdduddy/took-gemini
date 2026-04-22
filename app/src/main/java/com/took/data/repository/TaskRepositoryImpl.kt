@@ -8,10 +8,12 @@ import com.took.data.remote.calendar.CalendarApiClient
 import com.took.di.ApplicationScope
 import com.took.domain.model.CalendarSyncStatus
 import com.took.domain.model.ParserType
+import com.took.domain.model.RecurrenceRule
 import com.took.domain.model.Task
 import com.took.domain.model.TaskStatus
 import com.took.domain.repository.TaskRepository
 import com.took.notification.NagScheduler
+import com.took.util.RecurrenceCalculator
 import com.took.widget.WidgetUpdater
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -52,6 +55,8 @@ class TaskRepositoryImpl @Inject constructor(
         parsedTitle: String,
         scheduledAt: Long,
         parserType: ParserType,
+        recurrenceRule: RecurrenceRule?,
+        recurrenceGroupId: String?,
     ): Long {
         // 1단계: 로컬 DB INSERT (동기, 즉시)
         val taskId = taskDao.insert(
@@ -62,6 +67,8 @@ class TaskRepositoryImpl @Inject constructor(
                 parserType = parserType,
                 status = TaskStatus.SCHEDULED,
                 calendarSyncStatus = CalendarSyncStatus.PENDING,
+                recurrenceRule = recurrenceRule,
+                recurrenceGroupId = recurrenceGroupId,
             )
         )
 
@@ -131,7 +138,34 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun complete(id: Long) {
+        val task = taskDao.getById(id)
         taskDao.complete(id)
+        NagScheduler.cancelNag(context, id)
+
+        // 반복 태스크면 다음 인스턴스 자동 생성
+        if (task?.recurrenceRule != null) {
+            val nextScheduledAt = RecurrenceCalculator.nextOccurrence(
+                task.recurrenceRule,
+                Calendar.getInstance(),
+            )
+            val nextId = taskDao.insert(
+                TaskEntity(
+                    rawInput = task.rawInput,
+                    parsedTitle = task.parsedTitle,
+                    status = TaskStatus.SCHEDULED,
+                    scheduledAt = nextScheduledAt,
+                    parserType = task.parserType,
+                    recurrenceRule = task.recurrenceRule,
+                    recurrenceGroupId = task.recurrenceGroupId,
+                    calendarSyncStatus = CalendarSyncStatus.PENDING,
+                )
+            )
+            NagScheduler.scheduleNag(context, nextId, nextScheduledAt)
+            externalScope.launch {
+                syncToCalendar(nextId, task.parsedTitle, nextScheduledAt)
+            }
+        }
+
         WidgetUpdater.update(context)
     }
 
@@ -168,6 +202,21 @@ class TaskRepositoryImpl @Inject constructor(
     override fun getUpcomingCountBeyond(withinDays: Int): Flow<Int> {
         val afterTime = System.currentTimeMillis() + withinDays * 24 * 60 * 60 * 1000L
         return taskDao.getUpcomingCountAfter(afterTime)
+    }
+
+    override suspend fun stopRecurrence(taskId: Long) {
+        taskDao.removeRecurrence(taskId)
+    }
+
+    override suspend fun deleteRecurrenceGroup(taskId: Long) {
+        val task = taskDao.getById(taskId) ?: return
+        val groupId = task.recurrenceGroupId
+        if (groupId != null) {
+            taskDao.deleteOtherRecurrenceInstances(groupId, taskId)
+        }
+        NagScheduler.cancelNag(context, taskId)
+        taskDao.softDelete(taskId)
+        WidgetUpdater.update(context)
     }
 
     /**

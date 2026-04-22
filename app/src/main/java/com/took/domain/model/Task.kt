@@ -15,4 +15,6 @@ data class Task(
     val snoozeCount: Int = 0,
     val lastSnoozedAt: Long? = null,
     val snoozeUntil: Long? = null,
+    val recurrenceRule: RecurrenceRule? = null,
+    val recurrenceGroupId: String? = null,
 )

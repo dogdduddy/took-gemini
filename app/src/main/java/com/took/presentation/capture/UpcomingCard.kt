@@ -143,7 +143,7 @@ private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            text = task.parsedTitle,
+            text = if (task.recurrenceRule != null) "🔁 ${task.parsedTitle}" else task.parsedTitle,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

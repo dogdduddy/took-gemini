@@ -1,5 +1,8 @@
 package com.took.domain.parser
 
+import com.took.domain.model.RecurrenceRule
+import com.took.domain.model.RecurrenceType
+import com.took.util.RecurrenceCalculator
 import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,6 +58,78 @@ class TimeParser @Inject constructor() {
         )
     }
 
+    private val recurrencePatterns: List<Pair<Regex, (MatchResult) -> RecurrenceRule>> = listOf(
+        // "매일"
+        Regex("매일") to { _ ->
+            RecurrenceRule(type = RecurrenceType.DAILY, interval = 1, hour = 9, minute = 0)
+        },
+        // "주말마다", "매 주말"
+        Regex("주말마다|주말에\\s*매번|매\\s*주말") to { _ ->
+            RecurrenceRule(
+                type = RecurrenceType.WEEKLY, interval = 1,
+                daysOfWeek = setOf(Calendar.SATURDAY, Calendar.SUNDAY),
+                hour = 10, minute = 0,
+            )
+        },
+        // "격주 X요일"
+        Regex("격주\\s*(월|화|수|목|금|토|일)\\s*요?일?") to { m ->
+            RecurrenceRule(
+                type = RecurrenceType.WEEKLY, interval = 2,
+                daysOfWeek = setOf(dayOfWeekFromName(m.groupValues[1])),
+                hour = 10, minute = 0,
+            )
+        },
+        // "매주 X요일"
+        Regex("매주\\s*(월|화|수|목|금|토|일)\\s*요?일?") to { m ->
+            RecurrenceRule(
+                type = RecurrenceType.WEEKLY, interval = 1,
+                daysOfWeek = setOf(dayOfWeekFromName(m.groupValues[1])),
+                hour = 10, minute = 0,
+            )
+        },
+        // "평일마다", "매 평일"
+        Regex("평일마다|매\\s*평일|평일에\\s*매번") to { _ ->
+            RecurrenceRule(
+                type = RecurrenceType.WEEKLY, interval = 1,
+                daysOfWeek = setOf(
+                    Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
+                    Calendar.THURSDAY, Calendar.FRIDAY,
+                ),
+                hour = 9, minute = 0,
+            )
+        },
+        // "매달 N일", "매월 N일"
+        Regex("매(?:달|월)\\s*(\\d{1,2})\\s*일") to { m ->
+            val day = m.groupValues[1].toInt()
+            RecurrenceRule(
+                type = RecurrenceType.MONTHLY, interval = 1,
+                dayOfMonth = day.coerceIn(1, 28),
+                hour = 10, minute = 0,
+            )
+        },
+    )
+
+    private fun dayOfWeekFromName(name: String): Int = when (name) {
+        "일" -> Calendar.SUNDAY
+        "월" -> Calendar.MONDAY
+        "화" -> Calendar.TUESDAY
+        "수" -> Calendar.WEDNESDAY
+        "목" -> Calendar.THURSDAY
+        "금" -> Calendar.FRIDAY
+        "토" -> Calendar.SATURDAY
+        else -> Calendar.MONDAY
+    }
+
+    private fun detectRecurrence(input: String): Pair<RecurrenceRule, String>? {
+        for ((pattern, ruleBuilder) in recurrencePatterns) {
+            val match = pattern.find(input) ?: continue
+            val rule = ruleBuilder(match)
+            val remaining = input.removeRange(match.range).trim().replace(Regex("\\s+"), " ")
+            return Pair(rule, remaining)
+        }
+        return null
+    }
+
     /**
      * @param segmentResolver 생활 구간 리졸버. null이면 구간 매칭을 건너뜀.
      */
@@ -64,67 +139,100 @@ class TimeParser @Inject constructor() {
 
         val now = Calendar.getInstance()
 
-        // 0. FALLBACK_PATTERNS 먼저 확인 (키워드 탐욕 매칭 방지)
-        val fallbackMatch = FALLBACK_PATTERNS.firstNotNullOfOrNull { it.find(trimmed) }
+        // 0단계: 반복 키워드 감지
+        val recurrenceResult = detectRecurrence(trimmed)
+        val textToParse = recurrenceResult?.second ?: trimmed
+        val recurrenceRule = recurrenceResult?.first
+
+        // 1. FALLBACK_PATTERNS 먼저 확인 (키워드 탐욕 매칭 방지)
+        val fallbackMatch = FALLBACK_PATTERNS.firstNotNullOfOrNull { it.find(textToParse) }
 
         if (fallbackMatch != null) {
             if (segmentResolver != null) {
                 // 입력에 숫자 기반 명시적 시간이 있으면 그 시간이 우선
-                if (EXPLICIT_NUMERIC_TIME.containsMatchIn(trimmed)) {
-                    val dateExtraction = extractDate(trimmed, now)
-                    val timeExtraction = extractTime(trimmed)
+                if (EXPLICIT_NUMERIC_TIME.containsMatchIn(textToParse)) {
+                    val dateExtraction = extractDate(textToParse, now)
+                    val timeExtraction = extractTime(textToParse)
                     if (timeExtraction != null) {
                         val resultCal = buildResultCal(now, dateExtraction, timeExtraction)
                         val rawTitle = extractTitle(
-                            trimmed,
+                            textToParse,
                             dateExtraction?.second,
-                            findTimeMatchInInput(trimmed, timeExtraction.first, timeExtraction.second),
+                            findTimeMatchInInput(textToParse, timeExtraction.first, timeExtraction.second),
                         )
                         val finalTitle = segmentResolver.stripTrigger(rawTitle)
                         return TimeParseResult.Scheduled(
                             title = finalTitle.ifBlank { trimmed },
                             scheduledAt = resultCal.timeInMillis,
+                            recurrenceRule = recurrenceRule?.copy(
+                                hour = resultCal.get(Calendar.HOUR_OF_DAY),
+                                minute = resultCal.get(Calendar.MINUTE),
+                            ),
                         )
                     }
                 }
                 // 명시적 시간 없음 → 생활 구간 매칭
-                val segmentMatch = segmentResolver.resolve(trimmed)
+                val segmentMatch = segmentResolver.resolve(textToParse)
                 if (segmentMatch != null) {
+                    val segCal = Calendar.getInstance().apply { timeInMillis = segmentMatch.scheduledAt }
                     return TimeParseResult.Scheduled(
                         title = segmentMatch.title.ifBlank { trimmed },
                         scheduledAt = segmentMatch.scheduledAt,
                         confidence = if (segmentMatch.isPremiumAccuracy) 0.95f else 0.8f,
+                        recurrenceRule = recurrenceRule?.copy(
+                            hour = segCal.get(Calendar.HOUR_OF_DAY),
+                            minute = segCal.get(Calendar.MINUTE),
+                        ),
                     )
                 }
             }
-            return TimeParseResult.NeedsFallback(trimmed, fallbackMatch.value)
+            return TimeParseResult.NeedsFallback(textToParse, fallbackMatch.value)
         }
 
-        // 1. 날짜/시간 파싱
-        val dateExtraction = extractDate(trimmed, now)
-        val timeExtraction = extractTime(trimmed)
+        // 2. 날짜/시간 파싱
+        val dateExtraction = extractDate(textToParse, now)
+        val timeExtraction = extractTime(textToParse)
 
         if (dateExtraction != null || timeExtraction != null) {
             val resultCal = buildResultCal(now, dateExtraction, timeExtraction)
-            val title = extractTitle(trimmed, dateExtraction?.second, timeExtraction?.let { (h, m) ->
-                findTimeMatchInInput(trimmed, h, m)
+            val title = extractTitle(textToParse, dateExtraction?.second, timeExtraction?.let { (h, m) ->
+                findTimeMatchInInput(textToParse, h, m)
             })
             return TimeParseResult.Scheduled(
                 title = title.ifBlank { trimmed },
                 scheduledAt = resultCal.timeInMillis,
+                recurrenceRule = recurrenceRule?.copy(
+                    hour = resultCal.get(Calendar.HOUR_OF_DAY),
+                    minute = resultCal.get(Calendar.MINUTE),
+                ),
             )
         }
 
-        // 2. 생활 구간 매칭 (FALLBACK_PATTERNS에 없는 트리거)
+        // 3. 생활 구간 매칭 (FALLBACK_PATTERNS에 없는 트리거)
         if (segmentResolver != null) {
-            val segmentMatch = segmentResolver.resolve(trimmed)
+            val segmentMatch = segmentResolver.resolve(textToParse)
             if (segmentMatch != null) {
+                val segCal = Calendar.getInstance().apply { timeInMillis = segmentMatch.scheduledAt }
                 return TimeParseResult.Scheduled(
                     title = segmentMatch.title.ifBlank { trimmed },
                     scheduledAt = segmentMatch.scheduledAt,
                     confidence = if (segmentMatch.isPremiumAccuracy) 0.95f else 0.8f,
+                    recurrenceRule = recurrenceRule?.copy(
+                        hour = segCal.get(Calendar.HOUR_OF_DAY),
+                        minute = segCal.get(Calendar.MINUTE),
+                    ),
                 )
             }
+        }
+
+        // 4. 반복 키워드는 있었지만 시간 표현이 없는 경우 → 규칙의 기본 시각으로 첫 인스턴스 계산
+        if (recurrenceRule != null) {
+            val nextOccurrence = RecurrenceCalculator.nextOccurrence(recurrenceRule, now)
+            return TimeParseResult.Scheduled(
+                title = textToParse.trim().ifBlank { trimmed },
+                scheduledAt = nextOccurrence,
+                recurrenceRule = recurrenceRule,
+            )
         }
 
         return TimeParseResult.Buffered(trimmed)

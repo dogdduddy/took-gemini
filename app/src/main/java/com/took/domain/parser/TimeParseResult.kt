@@ -1,5 +1,7 @@
 package com.took.domain.parser
 
+import com.took.domain.model.RecurrenceRule
+
 sealed class TimeParseResult {
 
     /** 시간이 명확히 파싱됨 */
@@ -7,6 +9,7 @@ sealed class TimeParseResult {
         val title: String,
         val scheduledAt: Long,
         val confidence: Float = 1f,
+        val recurrenceRule: RecurrenceRule? = null,
     ) : TimeParseResult()
 
     /** 시간 정보 없음 — 버퍼로 저장 */

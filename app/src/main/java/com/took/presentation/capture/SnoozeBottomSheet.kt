@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,8 @@ fun SnoozeBottomSheet(
     onDismiss: () -> Unit,
     onSnooze: (minutes: Int) -> Unit,
     onComplete: () -> Unit,
+    onStopRecurrence: () -> Unit = {},
+    onDeleteRecurrenceGroup: () -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -132,6 +136,35 @@ fun SnoozeBottomSheet(
                             Text("완료")
                         }
                     }
+                }
+            }
+
+            // 반복 중단 옵션 (반복 태스크에만 표시)
+            if (task.recurrenceRule != null) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                TextButton(
+                    onClick = {
+                        onStopRecurrence()
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "이번만 하고 반복 중단",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        onDeleteRecurrenceGroup()
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "반복 일정 전체 삭제",
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }
