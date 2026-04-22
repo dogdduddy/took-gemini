@@ -68,6 +68,42 @@ class TimeParserTest {
     }
 
     @Test
+    fun `25일 3시 할머니 - D일 단독 매칭`() {
+        val result = parser.parse("25일 3시에 할머니 만나러 가기") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(25)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(15)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
+        assertThat(result.title).isEqualTo("할머니 만나러 가기")
+    }
+
+    @Test
+    fun `25일 - D일 단독, 기본 10시`() {
+        val result = parser.parse("25일 할머니 생신") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(25)
+        assertThat(result.title).isEqualTo("할머니 생신")
+    }
+
+    @Test
+    fun `다음 달 5일 - 다음달 5일로 설정`() {
+        val result = parser.parse("다음 달 5일 결제") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+        val thisMonth = Calendar.getInstance().get(Calendar.MONTH)
+        val nextMonth = (thisMonth + 1) % 12
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(nextMonth)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(5)
+        assertThat(result.title).isEqualTo("결제")
+    }
+
+    @Test
+    fun `5일간 여행 - 일간 은 날짜로 매칭되지 않음`() {
+        val result = parser.parse("5일간 여행")
+        // "5일간"은 기간 표현이라 날짜로 잡히면 안 됨 → 버퍼
+        assertThat(result).isInstanceOf(TimeParseResult.Buffered::class.java)
+    }
+
+    @Test
     fun `4월 25일 엄마 생신 → 4월 25일 10시`() {
         val result = parser.parse("4월 25일 엄마 생신") as TimeParseResult.Scheduled
         val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }

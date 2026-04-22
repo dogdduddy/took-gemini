@@ -204,6 +204,31 @@ class TimeParser @Inject constructor() {
             return Pair(cal, m.value)
         }
 
+        // Priority 2.5: "이번/다음 달 D일" 또는 "D일" 단독
+        // (?!요|간|차|째) → "일요일", "5일간", "3일차", "2일째" 등 비날짜 표현 제외
+        val dayOnlyPattern = Regex("""(다음\s*달|이번\s*달)?\s*(\d{1,2})일(?!요|간|차|째)""")
+        dayOnlyPattern.find(input)?.let { m ->
+            val prefix = m.groupValues[1].trim()
+            val day = m.groupValues[2].toInt()
+            if (day !in 1..31) return@let
+
+            val cal = Calendar.getInstance()
+            when {
+                prefix.contains("다음") -> {
+                    cal.add(Calendar.MONTH, 1)
+                    cal.set(Calendar.DAY_OF_MONTH, day)
+                }
+                prefix.contains("이번") -> {
+                    cal.set(Calendar.DAY_OF_MONTH, day)
+                }
+                else -> {
+                    cal.set(Calendar.DAY_OF_MONTH, day)
+                    if (cal.before(now)) cal.add(Calendar.MONTH, 1)
+                }
+            }
+            return Pair(cal, m.value)
+        }
+
         // Priority 3: 요일 + "이번주"/"다음주"
         val dayOfWeekPattern = Regex("""(다음\s*주|다음주|이번\s*주|이번주)?\s*(월|화|수|목|금|토|일)요일?(까지)?""")
         dayOfWeekPattern.find(input)?.let { m ->
@@ -324,6 +349,7 @@ class TimeParser @Inject constructor() {
 
         val datePat = Regex(
             """(?:\d{1,2}월\s*\d{1,2}일|\d{1,2}/\d{1,2}|글피|모레|내일|오늘|""" +
+            """(?:다음\s*달|이번\s*달)?\s*\d{1,2}일(?!요|간|차|째)|""" +
             """(?:다음\s*주|다음주|이번\s*주|이번주)?\s*(?:월|화|수|목|금|토|일)요일?)""" +
             """(?:까지는?|부터는?|에는?|에도|에서|에|쯤에?|쯤|안에)?"""
         )
