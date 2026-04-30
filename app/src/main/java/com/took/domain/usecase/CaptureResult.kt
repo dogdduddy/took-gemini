@@ -22,4 +22,17 @@ sealed class CaptureResult {
         val scheduledAt: Long,
         val hintMessage: String,
     ) : CaptureResult()
+
+    /** 캘린더 트리거는 감지됐지만 해당 이벤트를 찾지 못해 버퍼에 저장됨 */
+    data class BufferedWithCalendarHint(
+        val id: Long,
+        val title: String,
+        val hint: String,
+    ) : CaptureResult()
+
+    /** 무료 사용자가 캘린더 트리거 표현을 사용함 → 프리미엄 안내와 함께 버퍼 저장 */
+    data class BufferedWithPremiumCalendarHint(
+        val id: Long,
+        val title: String,
+    ) : CaptureResult()
 }

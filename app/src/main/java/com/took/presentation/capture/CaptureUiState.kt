@@ -29,4 +29,13 @@ sealed class CaptureFeedback {
         val scheduledAt: Long,
         val hintMessage: String,
     ) : CaptureFeedback()
+
+    data class BufferedWithCalendarHint(
+        val title: String,
+        val hint: String,
+    ) : CaptureFeedback()
+
+    data class BufferedWithPremiumCalendarHint(
+        val title: String,
+    ) : CaptureFeedback()
 }

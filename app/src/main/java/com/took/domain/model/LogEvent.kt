@@ -95,4 +95,16 @@ sealed class LogEvent {
         val taskId: Long,
         val groupId: String?,
     ) : LogEvent()
+
+    data class CalendarContextParsed(
+        override val timestamp: Long,
+        override val sessionId: String,
+        val rawInput: String,
+        val matchedPattern: String,
+        val calendarEventTitle: String?,
+        val calendarEventTime: Long?,
+        val resultScheduledAt: Long?,
+        val success: Boolean,
+        val failReason: String?,
+    ) : LogEvent()
 }

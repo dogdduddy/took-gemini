@@ -70,6 +70,19 @@ fun SettingsScreen(
         viewModel.onCalendarSignInResult(context, result.resultCode, result.data)
     }
 
+    var hasCalendarReadPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_CALENDAR
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val calendarReadPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasCalendarReadPermission = granted
+    }
+
     val hasNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(
             context, Manifest.permission.POST_NOTIFICATIONS
@@ -205,6 +218,21 @@ fun SettingsScreen(
 
         // Google Calendar
         SectionHeader("Google 캘린더")
+        ListItem(
+            headlineContent = { Text("캘린더 읽기 권한") },
+            supportingContent = {
+                Text(
+                    if (hasCalendarReadPermission) "허용됨" else "거부됨 — 탭하여 권한 요청",
+                    color = if (hasCalendarReadPermission)
+                        MaterialTheme.colorScheme.secondary
+                    else
+                        MaterialTheme.colorScheme.error,
+                )
+            },
+            modifier = if (!hasCalendarReadPermission) Modifier.clickable {
+                calendarReadPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+            } else Modifier,
+        )
         ListItem(
             headlineContent = { Text("캘린더 연동") },
             supportingContent = {

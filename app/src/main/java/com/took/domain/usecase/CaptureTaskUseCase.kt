@@ -1,10 +1,12 @@
 package com.took.domain.usecase
 
 import com.took.data.local.UserPreferences
+import com.took.data.local.calendar.CalendarProviderClient
 import com.took.domain.model.LogEvent
 import com.took.domain.model.ParserType
 import com.took.domain.model.RecurrenceRule
 import com.took.domain.model.RecurrenceType
+import com.took.domain.parser.CalendarContextResolver
 import com.took.domain.parser.LifeSegmentResolver
 import com.took.domain.parser.TimeParseResult
 import com.took.domain.parser.TimeParser
@@ -20,6 +22,7 @@ class CaptureTaskUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
     private val logEventUseCase: LogEventUseCase,
     private val userPreferences: UserPreferences,
+    private val calendarProviderClient: CalendarProviderClient,
 ) {
     suspend operator fun invoke(rawInput: String): CaptureResult {
         val trimmed = rawInput.trim()
@@ -33,7 +36,11 @@ class CaptureTaskUseCase @Inject constructor(
             LifeSegmentResolver(schedule, isPremium)
         } else null
 
-        var parseResult: TimeParseResult = timeParser.parse(trimmed, segmentResolver)
+        val calendarResolver = if (isPremium) {
+            CalendarContextResolver(calendarProviderClient::findNearestEventByKeywords)
+        } else null
+
+        var parseResult: TimeParseResult = timeParser.parse(trimmed, segmentResolver, calendarResolver)
         var parserUsed = ParserType.LOCAL
 
         if (parseResult is TimeParseResult.NeedsFallback) {
@@ -51,6 +58,8 @@ class CaptureTaskUseCase @Inject constructor(
         }
 
         val parseDuration = System.currentTimeMillis() - startTime
+
+        val hasCalendarTrigger = !isPremium && containsCalendarTrigger(trimmed)
 
         val detectedRule = (parseResult as? TimeParseResult.Scheduled)?.recurrenceRule
         val effectiveRule = if (detectedRule != null && !isPremium) null else detectedRule
@@ -86,13 +95,25 @@ class CaptureTaskUseCase @Inject constructor(
                         CaptureResult.Scheduled(id, pr.title, pr.scheduledAt)
                 }
             }
+            is TimeParseResult.BufferedWithHint -> {
+                val id = taskRepository.saveBuffered(
+                    rawInput = trimmed,
+                    parsedTitle = pr.title,
+                    parserType = parserUsed,
+                )
+                CaptureResult.BufferedWithCalendarHint(id, pr.title, pr.hint)
+            }
             is TimeParseResult.Buffered -> {
                 val id = taskRepository.saveBuffered(
                     rawInput = trimmed,
                     parsedTitle = pr.title,
                     parserType = parserUsed,
                 )
-                CaptureResult.Buffered(id, pr.title)
+                if (hasCalendarTrigger) {
+                    CaptureResult.BufferedWithPremiumCalendarHint(id, pr.title)
+                } else {
+                    CaptureResult.Buffered(id, pr.title)
+                }
             }
             is TimeParseResult.NeedsFallback -> {
                 val id = taskRepository.saveBuffered(
@@ -114,6 +135,8 @@ class CaptureTaskUseCase @Inject constructor(
                     is CaptureResult.Buffered -> result.title
                     is CaptureResult.ScheduledRecurring -> result.title
                     is CaptureResult.ScheduledWithPremiumHint -> result.title
+                    is CaptureResult.BufferedWithCalendarHint -> result.title
+                    is CaptureResult.BufferedWithPremiumCalendarHint -> result.title
                     is CaptureResult.Empty -> ""
                 },
                 hadTimeInfo = result is CaptureResult.Scheduled
@@ -125,6 +148,12 @@ class CaptureTaskUseCase @Inject constructor(
         }
 
         return result
+    }
+
+    private fun containsCalendarTrigger(input: String): Boolean {
+        val triggers = listOf("전에", "끝나고", "끝나면", "후에", "다녀와서", "다녀오고")
+        val contexts = listOf("회의", "미팅", "치과", "병원", "면접", "수업", "학원", "만나기", "가기")
+        return triggers.any { input.contains(it) } && contexts.any { input.contains(it) }
     }
 
     private fun describeRecurrence(rule: RecurrenceRule): String {

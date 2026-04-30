@@ -36,6 +36,7 @@ object NetworkModule {
                 .withSubtype(LogEvent.ParseFailure::class.java, "PARSE_FAILURE")
                 .withSubtype(LogEvent.AppOpened::class.java, "APP_OPENED")
                 .withSubtype(LogEvent.ScreenViewed::class.java, "SCREEN_VIEWED")
+                .withSubtype(LogEvent.CalendarContextParsed::class.java, "CALENDAR_CONTEXT_PARSED")
         )
         .add(KotlinJsonAdapterFactory())
         .build()

@@ -226,6 +226,8 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
                 is CaptureFeedback.Buffered -> MaterialTheme.colorScheme.tertiaryContainer
                 is CaptureFeedback.ScheduledRecurring -> MaterialTheme.colorScheme.secondaryContainer
                 is CaptureFeedback.ScheduledWithPremiumHint -> MaterialTheme.colorScheme.secondaryContainer
+                is CaptureFeedback.BufferedWithCalendarHint -> MaterialTheme.colorScheme.tertiaryContainer
+                is CaptureFeedback.BufferedWithPremiumCalendarHint -> MaterialTheme.colorScheme.tertiaryContainer
             }
         ),
         modifier = Modifier.fillMaxWidth(),
@@ -240,6 +242,10 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
                     "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 알림 ${RelativeDateFormatter.format(feedback.scheduledAt)}"
                 is CaptureFeedback.ScheduledWithPremiumHint ->
                     "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}\n${feedback.hintMessage}"
+                is CaptureFeedback.BufferedWithCalendarHint ->
+                    "📋 ${feedback.title} — 버퍼에 저장\n${feedback.hint}"
+                is CaptureFeedback.BufferedWithPremiumCalendarHint ->
+                    "📋 ${feedback.title} — 버퍼에 저장\n프리미엄이면 캘린더에서 일정을 찾아 자동 등록해줘요"
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,

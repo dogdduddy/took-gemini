@@ -77,6 +77,10 @@ class CaptureViewModel @Inject constructor(
                             CaptureFeedback.ScheduledWithPremiumHint(
                                 result.title, result.scheduledAt, result.hintMessage,
                             )
+                        is CaptureResult.BufferedWithCalendarHint ->
+                            CaptureFeedback.BufferedWithCalendarHint(result.title, result.hint)
+                        is CaptureResult.BufferedWithPremiumCalendarHint ->
+                            CaptureFeedback.BufferedWithPremiumCalendarHint(result.title)
                         is CaptureResult.Empty -> null
                     },
                 )

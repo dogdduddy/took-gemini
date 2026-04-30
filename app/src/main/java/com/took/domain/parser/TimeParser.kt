@@ -132,8 +132,13 @@ class TimeParser @Inject constructor() {
 
     /**
      * @param segmentResolver 생활 구간 리졸버. null이면 구간 매칭을 건너뜀.
+     * @param calendarResolver 캘린더 컨텍스트 리졸버. null이면 캘린더 매칭을 건너뜀.
      */
-    fun parse(input: String, segmentResolver: LifeSegmentResolver? = null): TimeParseResult {
+    fun parse(
+        input: String,
+        segmentResolver: LifeSegmentResolver? = null,
+        calendarResolver: CalendarContextResolver? = null,
+    ): TimeParseResult {
         val trimmed = input.trim()
         if (trimmed.isBlank()) return TimeParseResult.Buffered(trimmed)
 
@@ -186,6 +191,25 @@ class TimeParser @Inject constructor() {
                     )
                 }
             }
+            // 8단계: 캘린더 컨텍스트 매칭
+            if (calendarResolver != null) {
+                val calMatch = calendarResolver.resolve(textToParse)
+                if (calMatch != null) {
+                    return if (calMatch.scheduledAt != null) {
+                        TimeParseResult.Scheduled(
+                            title = calMatch.title.ifBlank { trimmed },
+                            scheduledAt = calMatch.scheduledAt,
+                            confidence = 0.85f,
+                            recurrenceRule = recurrenceRule,
+                        )
+                    } else {
+                        TimeParseResult.BufferedWithHint(
+                            title = calMatch.title.ifBlank { trimmed },
+                            hint = calMatch.failReason ?: "",
+                        )
+                    }
+                }
+            }
             return TimeParseResult.NeedsFallback(textToParse, fallbackMatch.value)
         }
 
@@ -222,6 +246,26 @@ class TimeParser @Inject constructor() {
                         minute = segCal.get(Calendar.MINUTE),
                     ),
                 )
+            }
+        }
+
+        // 8단계: 캘린더 컨텍스트 매칭 (FALLBACK_PATTERNS 외 트리거 — "전에" 등)
+        if (calendarResolver != null) {
+            val calMatch = calendarResolver.resolve(textToParse)
+            if (calMatch != null) {
+                return if (calMatch.scheduledAt != null) {
+                    TimeParseResult.Scheduled(
+                        title = calMatch.title.ifBlank { trimmed },
+                        scheduledAt = calMatch.scheduledAt,
+                        confidence = 0.85f,
+                        recurrenceRule = recurrenceRule,
+                    )
+                } else {
+                    TimeParseResult.BufferedWithHint(
+                        title = calMatch.title.ifBlank { trimmed },
+                        hint = calMatch.failReason ?: "",
+                    )
+                }
             }
         }
 
