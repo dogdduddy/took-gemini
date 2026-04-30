@@ -37,6 +37,8 @@ interface TaskRepository {
     fun getUpcomingTasks(withinDays: Int = 7): Flow<List<Task>>
     fun getUpcomingCountBeyond(withinDays: Int = 7): Flow<Int>
 
+    suspend fun updateTitle(id: Long, title: String)
+
     /** 반복 중단: recurrenceRule 삭제 (현재 태스크는 단발성으로 유지) */
     suspend fun stopRecurrence(taskId: Long)
 

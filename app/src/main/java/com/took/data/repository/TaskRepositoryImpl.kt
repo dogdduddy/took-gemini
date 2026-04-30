@@ -204,6 +204,10 @@ class TaskRepositoryImpl @Inject constructor(
         return taskDao.getUpcomingCountAfter(afterTime)
     }
 
+    override suspend fun updateTitle(id: Long, title: String) {
+        taskDao.updateTitle(id, title)
+    }
+
     override suspend fun stopRecurrence(taskId: Long) {
         taskDao.removeRecurrence(taskId)
     }

@@ -2,10 +2,12 @@ package com.took.presentation.capture
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.took.domain.model.LogEvent
+import com.took.domain.model.Task
+import com.took.domain.model.TaskStatus
+import com.took.domain.repository.TaskRepository
 import com.took.domain.usecase.CaptureResult
 import com.took.domain.usecase.CaptureTaskUseCase
-import com.took.domain.repository.TaskRepository
-import com.took.domain.model.LogEvent
 import com.took.domain.usecase.LogEventUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +57,6 @@ class CaptureViewModel @Inject constructor(
         val text = _uiState.value.inputText.trim()
         if (text.isBlank()) return
 
-        // 입력창 즉시 클리어 (3초 내 저장 목표)
         _uiState.update { it.copy(inputText = "", isLoading = true, feedback = null) }
 
         viewModelScope.launch {
@@ -125,6 +126,10 @@ class CaptureViewModel @Inject constructor(
         }
     }
 
+    fun showRescheduleSheet(taskId: Long) {
+        _uiState.update { it.copy(rescheduleSheetTaskId = taskId) }
+    }
+
     fun dismissRescheduleSheet() {
         _uiState.update { it.copy(rescheduleSheetTaskId = null) }
     }
@@ -132,7 +137,13 @@ class CaptureViewModel @Inject constructor(
     fun rescheduleTask(taskId: Long, scheduledAt: Long) {
         dismissRescheduleSheet()
         viewModelScope.launch {
-            taskRepository.reschedule(taskId, scheduledAt)
+            val task = (uiState.value.recentTasks + uiState.value.upcomingTasks)
+                .find { it.id == taskId }
+            if (task?.status == TaskStatus.BUFFERED) {
+                taskRepository.updateToScheduled(taskId, scheduledAt)
+            } else {
+                taskRepository.reschedule(taskId, scheduledAt)
+            }
         }
     }
 
@@ -146,5 +157,27 @@ class CaptureViewModel @Inject constructor(
         viewModelScope.launch {
             taskRepository.deleteRecurrenceGroup(taskId)
         }
+    }
+
+    fun startEditing(task: Task) {
+        _uiState.update { it.copy(editingTask = task, editingText = task.parsedTitle) }
+    }
+
+    fun onEditTextChange(text: String) {
+        _uiState.update { it.copy(editingText = text) }
+    }
+
+    fun submitEdit() {
+        val task = _uiState.value.editingTask ?: return
+        val newTitle = _uiState.value.editingText.trim()
+        if (newTitle.isBlank()) return
+        _uiState.update { it.copy(editingTask = null, editingText = "") }
+        viewModelScope.launch {
+            taskRepository.updateTitle(task.id, newTitle)
+        }
+    }
+
+    fun cancelEdit() {
+        _uiState.update { it.copy(editingTask = null, editingText = "") }
     }
 }

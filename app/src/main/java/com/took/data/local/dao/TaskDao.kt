@@ -141,6 +141,9 @@ interface TaskDao {
     """)
     fun getUpcomingCountAfter(afterTime: Long): Flow<Int>
 
+    @Query("UPDATE tasks SET parsed_title = :title WHERE id = :id")
+    suspend fun updateTitle(id: Long, title: String)
+
     @Query("UPDATE tasks SET recurrence_rule = NULL, recurrence_group_id = NULL WHERE id = :taskId")
     suspend fun removeRecurrence(taskId: Long)
 
