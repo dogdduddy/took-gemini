@@ -49,7 +49,8 @@ class CalendarContextResolver(
                 failReason = "캘린더에서 '${detection.keywords.first()}'을(를) 찾지 못했어요",
             )
 
-        val scheduledAt = calculateTime(event, detection.timing)
+        val offset = TimeOffsetParser.parse(input)
+        val scheduledAt = calculateTimeWithOffset(event, detection.timing, offset)
         Log.d("Calendar", "Input $input | timing ${detection.timing} | schedule $scheduledAt | start ${event.startMillis}")
         if (scheduledAt <= System.currentTimeMillis()) {
             return CalendarContextMatch(
@@ -61,8 +62,14 @@ class CalendarContextResolver(
             )
         }
 
+        var finalTitle = detection.remainingTitle
+        if (offset != null) {
+            finalTitle = TimeOffsetParser.removeOffset(finalTitle, offset.matchedText)
+            if (finalTitle.isBlank()) finalTitle = input.trim()
+        }
+
         return CalendarContextMatch(
-            title = detection.remainingTitle,
+            title = finalTitle,
             scheduledAt = scheduledAt,
             matchedPattern = detection.pattern,
             calendarEvent = event,
@@ -103,9 +110,23 @@ class CalendarContextResolver(
         return keywords
     }
 
-    private fun calculateTime(event: CalendarEvent, timing: EventTiming): Long = when (timing) {
-        EventTiming.BEFORE -> event.startMillis - BEFORE_OFFSET_MILLIS
-        EventTiming.AFTER -> if (event.endMillis > 0) event.endMillis else event.startMillis + 60 * 60 * 1000
+    private fun calculateTimeWithOffset(
+        event: CalendarEvent,
+        timing: EventTiming,
+        offset: TimeOffsetParser.OffsetResult?,
+    ): Long = when (timing) {
+        EventTiming.BEFORE -> {
+            val offsetMs = if (offset != null) {
+                offset.offsetMinutes.toLong() * 60 * 1000
+            } else {
+                -BEFORE_OFFSET_MILLIS
+            }
+            event.startMillis + offsetMs
+        }
+        EventTiming.AFTER -> {
+            val endTime = if (event.endMillis > 0) event.endMillis else event.startMillis + 60 * 60 * 1000
+            if (offset != null) endTime + offset.offsetMinutes.toLong() * 60 * 1000 else endTime
+        }
     }
 }
 

@@ -203,4 +203,52 @@ class CalendarContextResolverTest {
         val result = TimeParser().parse("7시 다이소 그릇", null, resolverWith(null))
         assertThat(result).isInstanceOf(TimeParseResult.Scheduled::class.java)
     }
+
+    // ── 오프셋 테스트 ──────────────────────────────────────────────────────
+
+    @Test
+    fun `회의 15분 전에 PPT 확인 - 이벤트 시작 15분 전`() {
+        val event = futureEvent("팀 주간 회의", 14, 15)
+        val result = resolverWith(event).resolve("회의 15분 전에 PPT 확인")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("PPT 확인")
+        assertThat(result.scheduledAt).isEqualTo(event.startMillis - 15 * 60 * 1000)
+    }
+
+    @Test
+    fun `회의 10분 전에 커피 - 이벤트 시작 10분 전`() {
+        val event = futureEvent("스크럼", 10, 11)
+        val result = resolverWith(event).resolve("회의 10분 전에 커피")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.scheduledAt).isEqualTo(event.startMillis - 10 * 60 * 1000)
+    }
+
+    @Test
+    fun `치과 1시간 전에 양치 - 이벤트 시작 60분 전`() {
+        val event = futureEvent("치과 예약", 16, 17)
+        val result = resolverWith(event).resolve("치과 1시간 전에 양치")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.scheduledAt).isEqualTo(event.startMillis - 60 * 60 * 1000)
+    }
+
+    @Test
+    fun `회의 끝나고 30분 후에 정리 - 이벤트 종료 30분 후`() {
+        val event = futureEvent("팀 회의", 14, 15)
+        val result = resolverWith(event).resolve("회의 끝나고 30분 후에 정리")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.scheduledAt).isEqualTo(event.endMillis + 30 * 60 * 1000)
+    }
+
+    @Test
+    fun `오프셋 없는 회의 전에 - 기존 30분 전 유지`() {
+        val event = futureEvent("팀 회의", 14, 15)
+        val result = resolverWith(event).resolve("회의 전에 자료 준비")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.scheduledAt).isEqualTo(event.startMillis - 30 * 60 * 1000)
+    }
 }

@@ -11,11 +11,25 @@ class LifeSegmentResolver(
         val dayOfWeek = today.get(Calendar.DAY_OF_WEEK)
 
         for (segment in LifeSegment.entries) {
-            for (pattern in segment.triggerPatterns) {
+            val sortedPatterns = segment.triggerPatterns.sortedByDescending { it.length }
+            for (pattern in sortedPatterns) {
                 val index = input.indexOf(pattern)
                 if (index == -1) continue
 
                 val resolvedTime = resolveTime(segment) ?: continue
+
+                val offset = TimeOffsetParser.parse(input)
+                val finalHour: Int
+                val finalMinute: Int
+                if (offset != null) {
+                    val totalMinutes = resolvedTime.hour * 60 + resolvedTime.minute + offset.offsetMinutes
+                    val adjusted = if (totalMinutes < 0) totalMinutes + 24 * 60 else totalMinutes
+                    finalHour = (adjusted / 60) % 24
+                    finalMinute = adjusted % 60
+                } else {
+                    finalHour = resolvedTime.hour
+                    finalMinute = resolvedTime.minute
+                }
 
                 val resolvedDate = if (segment.activeDays.isNotEmpty() && dayOfWeek !in segment.activeDays) {
                     findNextActiveDay(today, segment.activeDays)
@@ -24,8 +38,8 @@ class LifeSegmentResolver(
                 }
 
                 val cal = resolvedDate.clone() as Calendar
-                cal.set(Calendar.HOUR_OF_DAY, resolvedTime.hour)
-                cal.set(Calendar.MINUTE, resolvedTime.minute)
+                cal.set(Calendar.HOUR_OF_DAY, finalHour)
+                cal.set(Calendar.MINUTE, finalMinute)
                 cal.set(Calendar.SECOND, 0)
                 cal.set(Calendar.MILLISECOND, 0)
 
@@ -40,7 +54,11 @@ class LifeSegmentResolver(
                     }
                 }
 
-                val title = extractTitle(input, pattern, index)
+                var title = extractTitle(input, pattern, index)
+                if (offset != null) {
+                    title = TimeOffsetParser.removeOffset(title, offset.matchedText)
+                    if (title.isBlank()) title = input.trim()
+                }
 
                 return SegmentMatch(
                     segment = segment,
@@ -54,6 +72,11 @@ class LifeSegmentResolver(
         }
         return null
     }
+
+    fun containsTrigger(input: String): Boolean =
+        LifeSegment.entries.any { segment ->
+            segment.triggerPatterns.any { pattern -> input.contains(pattern) }
+        }
 
     fun stripTrigger(input: String): String {
         for (segment in LifeSegment.entries) {

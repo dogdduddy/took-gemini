@@ -241,4 +241,91 @@ class LifeSegmentResolverTest {
         assertThat(result.title).isEqualTo("은행")
         assertThat(resolvedHour(result.scheduledAt)).isEqualTo(12)
     }
+
+    // ── 오프셋 테스트 ──────────────────────────────────────────────────────
+
+    @Test
+    fun `퇴근 30분 전에 보고서 - 퇴근 시각 30분 전`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
+        val result = resolver.resolve("퇴근 30분 전에 보고서 마감")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("보고서 마감")
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(18)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(30)
+    }
+
+    @Test
+    fun `퇴근 1시간 전에 정리 - 퇴근 시각 1시간 전`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
+        val result = resolver.resolve("퇴근 1시간 전에 정리")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("정리")
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(18)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(0)
+    }
+
+    @Test
+    fun `점심 10분 전에 손 씻기 - 프리미엄, 점심 10분 전`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = true)
+        val result = resolver.resolve("점심 10분 전에 손 씻기")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("손 씻기")
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(11)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(50)
+    }
+
+    @Test
+    fun `출근 20분 전에 커피 - 출근 20분 전`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
+        val result = resolver.resolve("출근 20분 전에 커피")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("커피")
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(9)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(40)
+    }
+
+    @Test
+    fun `오프셋 없는 기존 표현 리그레션 - 퇴근하고 마트`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
+        val result = resolver.resolve("퇴근하고 마트")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("마트")
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(19)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(30)
+    }
+
+    @Test
+    fun `오프셋 없는 기존 표현 리그레션 - 출근해서 메일`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
+        val result = resolver.resolve("출근해서 메일 확인")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("메일 확인")
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(10)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(0)
+    }
+
+    @Test
+    fun `퇴근 30분 전 resolver 있으면 Scheduled`() {
+        val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
+        val result = TimeParser().parse("퇴근 30분 전에 보고서 마감", resolver)
+
+        assertThat(result).isInstanceOf(TimeParseResult.Scheduled::class.java)
+        val scheduled = result as TimeParseResult.Scheduled
+        assertThat(scheduled.title).isEqualTo("보고서 마감")
+    }
+
+    @Test
+    fun `리그레션 - 30분 뒤 세탁기 퇴근 키워드 없으면 기존 상대시간`() {
+        val result = TimeParser().parse("30분 뒤 세탁기 돌리기")
+
+        assertThat(result).isInstanceOf(TimeParseResult.Scheduled::class.java)
+        val scheduled = result as TimeParseResult.Scheduled
+        assertThat(scheduled.title).contains("세탁기 돌리기")
+    }
 }

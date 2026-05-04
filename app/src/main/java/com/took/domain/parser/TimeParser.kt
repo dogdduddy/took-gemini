@@ -155,7 +155,9 @@ class TimeParser @Inject constructor() {
         if (fallbackMatch != null) {
             if (segmentResolver != null) {
                 // 입력에 숫자 기반 명시적 시간이 있으면 그 시간이 우선
-                if (EXPLICIT_NUMERIC_TIME.containsMatchIn(textToParse)) {
+                // 단, 생활 구간 키워드가 함께 있으면 구간 매칭이 우선 (오프셋 파싱을 위해)
+                val hasSegmentKeyword = segmentResolver.containsTrigger(textToParse)
+                if (EXPLICIT_NUMERIC_TIME.containsMatchIn(textToParse) && !hasSegmentKeyword) {
                     val dateExtraction = extractDate(textToParse, now)
                     val timeExtraction = extractTime(textToParse)
                     if (timeExtraction != null) {

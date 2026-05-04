@@ -27,7 +27,7 @@ enum class LifeSegment(
     ),
     WORK_START(
         displayName = "출근",
-        triggerPatterns = listOf("회사 도착하면", "회사 가서", "출근하면", "출근하고", "출근해서"),
+        triggerPatterns = listOf("회사 도착하면", "회사 가서", "출근하면", "출근하고", "출근해서", "출근"),
         isPremium = false,
         activeDays = WEEKDAYS,
     ),
@@ -39,7 +39,7 @@ enum class LifeSegment(
     ),
     LUNCH(
         displayName = "점심",
-        triggerPatterns = listOf("점심 먹기 전에", "점심시간에", "점심 먹고", "점심에"),
+        triggerPatterns = listOf("점심 먹기 전에", "점심시간에", "점심 먹고", "점심에", "점심"),
         isPremium = true,
         activeDays = emptySet(),
     ),
@@ -51,7 +51,7 @@ enum class LifeSegment(
     ),
     WORK_END(
         displayName = "퇴근",
-        triggerPatterns = listOf("퇴근하면서", "퇴근하면", "퇴근해서"),
+        triggerPatterns = listOf("퇴근하면서", "퇴근하면", "퇴근해서", "퇴근"),
         isPremium = false,
         activeDays = WEEKDAYS,
     ),
