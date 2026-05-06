@@ -47,7 +47,7 @@ class BootReceiver : BroadcastReceiver() {
                     }
 
                 // 나이트 리뷰 재등록
-                NightReviewWorker.schedule(
+                NightReviewScheduler.schedule(
                     context,
                     settings.nightReviewHour,
                     settings.nightReviewMinute,

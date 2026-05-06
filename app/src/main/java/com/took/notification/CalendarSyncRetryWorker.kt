@@ -52,7 +52,7 @@ class CalendarSyncRetryWorker @AssistedInject constructor(
             WorkManager.getInstance(context)
                 .enqueueUniquePeriodicWork(
                     WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
+                    ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
                     request,
                 )
         }

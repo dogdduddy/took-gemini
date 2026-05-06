@@ -9,7 +9,7 @@ import com.took.data.local.UserPreferences
 import com.took.data.local.UserSettings
 import com.took.data.remote.calendar.CalendarApiClient
 import com.took.domain.parser.LifeSchedule
-import com.took.notification.NightReviewWorker
+import com.took.notification.NightReviewScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -89,7 +89,7 @@ class SettingsViewModel @Inject constructor(
     fun setNightReviewTime(hour: Int, minute: Int, context: Context) {
         viewModelScope.launch {
             userPreferences.setNightReviewTime(hour, minute)
-            NightReviewWorker.schedule(context, hour, minute)
+            NightReviewScheduler.schedule(context, hour, minute)
             _uiState.update { it.copy(showNightReviewTimePicker = false) }
         }
     }
