@@ -1,0 +1,600 @@
+package com.dd.took.presentation.settings
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.dd.took.presentation.common.TimeScrollPicker
+import com.dd.took.presentation.common.theme.TookTheme
+
+private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    val calendarSignInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        viewModel.onCalendarSignInResult(result.resultCode, result.data)
+    }
+
+    var hasCalendarReadPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_CALENDAR
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val calendarReadPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasCalendarReadPermission = granted
+    }
+
+    val hasNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else true
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Spacer(Modifier.height(16.dp))
+
+        // 알림 권한
+        SectionHeader("알림")
+        ListItem(
+            headlineContent = { Text("알림 권한") },
+            supportingContent = {
+                Text(
+                    if (hasNotificationPermission) "허용됨"
+                    else "거부됨 — 탭하여 설정 열기",
+                    color = if (hasNotificationPermission)
+                        MaterialTheme.colorScheme.secondary
+                    else
+                        MaterialTheme.colorScheme.error,
+                )
+            },
+            modifier = if (!hasNotificationPermission) Modifier.clickable {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).also {
+                    it.data = Uri.fromParts("package", context.packageName, null)
+                    context.startActivity(it)
+                }
+            } else Modifier,
+        )
+
+        Divider()
+
+        // 나이트 리뷰
+        SectionHeader("나이트 리뷰")
+        ListItem(
+            headlineContent = { Text("리뷰 시각") },
+            supportingContent = {
+                val h = uiState.settings.nightReviewHour
+                val m = uiState.settings.nightReviewMinute
+                Text("%02d:%02d".format(h, m))
+            },
+            modifier = Modifier.clickable { viewModel.showNightReviewPicker() },
+        )
+
+        Divider()
+
+        // 집요한 알림 간격
+        SectionHeader("집요한 알림")
+        ListItem(
+            headlineContent = { Text("반복 간격") },
+            supportingContent = { Text("${uiState.settings.nagIntervalMinutes}분") },
+            modifier = Modifier.clickable { viewModel.showNagIntervalPicker() },
+        )
+
+        Divider()
+
+        // 생활 패턴
+        SectionHeader("생활 패턴")
+        ListItem(
+            headlineContent = { Text("출근 시각") },
+            supportingContent = {
+                val h = uiState.lifeSchedule.workStartHour
+                val m = uiState.lifeSchedule.workStartMinute
+                Text("%02d:%02d".format(h, m))
+            },
+            modifier = Modifier.clickable { viewModel.showWorkStartPicker() },
+        )
+        ListItem(
+            headlineContent = { Text("퇴근 시각") },
+            supportingContent = {
+                val h = uiState.lifeSchedule.workEndHour
+                val m = uiState.lifeSchedule.workEndMinute
+                Text("%02d:%02d".format(h, m))
+            },
+            modifier = Modifier.clickable { viewModel.showWorkEndPicker() },
+        )
+
+        PremiumListItem(
+            title = "통근 시간",
+            supportingText = uiState.lifeSchedule.commuteMinutes
+                .takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
+            isPremium = uiState.isPremium,
+            onPremiumTap = viewModel::showCommuteInput,
+            onLockedTap = viewModel::showPremiumDialog,
+        )
+        PremiumListItem(
+            title = "점심 시간",
+            supportingText = "%02d:%02d".format(
+                uiState.lifeSchedule.lunchHour,
+                uiState.lifeSchedule.lunchMinute,
+            ),
+            isPremium = uiState.isPremium,
+            onPremiumTap = viewModel::showLunchPicker,
+            onLockedTap = viewModel::showPremiumDialog,
+        )
+        PremiumListItem(
+            title = "저녁 식사",
+            supportingText = "%02d:%02d".format(
+                uiState.lifeSchedule.dinnerHour,
+                uiState.lifeSchedule.dinnerMinute,
+            ),
+            isPremium = uiState.isPremium,
+            onPremiumTap = viewModel::showDinnerPicker,
+            onLockedTap = viewModel::showPremiumDialog,
+        )
+        PremiumListItem(
+            title = "기상 시각",
+            supportingText = "%02d:%02d".format(
+                uiState.lifeSchedule.wakeUpHour,
+                uiState.lifeSchedule.wakeUpMinute,
+            ),
+            isPremium = uiState.isPremium,
+            onPremiumTap = viewModel::showWakeUpPicker,
+            onLockedTap = viewModel::showPremiumDialog,
+        )
+        PremiumListItem(
+            title = "취침 시각",
+            supportingText = "%02d:%02d".format(
+                uiState.lifeSchedule.bedtimeHour,
+                uiState.lifeSchedule.bedtimeMinute,
+            ),
+            isPremium = uiState.isPremium,
+            onPremiumTap = viewModel::showBedtimePicker,
+            onLockedTap = viewModel::showPremiumDialog,
+        )
+
+        Divider()
+
+        // Google Calendar
+        SectionHeader("Google 캘린더")
+        ListItem(
+            headlineContent = { Text("캘린더 읽기 권한") },
+            supportingContent = {
+                Text(
+                    if (hasCalendarReadPermission) "허용됨" else "거부됨 — 탭하여 권한 요청",
+                    color = if (hasCalendarReadPermission)
+                        MaterialTheme.colorScheme.secondary
+                    else
+                        MaterialTheme.colorScheme.error,
+                )
+            },
+            modifier = if (!hasCalendarReadPermission) Modifier.clickable {
+                calendarReadPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+            } else Modifier,
+        )
+        ListItem(
+            headlineContent = { Text("캘린더 연동") },
+            supportingContent = {
+                if (uiState.isCalendarConnected) {
+                    Text(uiState.calendarMessage ?: "연결됨: ${uiState.calendarAccountName ?: ""}")
+                } else {
+                    Text(uiState.calendarMessage ?: "연결되지 않음")
+                }
+            },
+            trailingContent = {
+                if (uiState.isCalendarConnected) {
+                    OutlinedButton(onClick = viewModel::disconnectCalendar) { Text("해제") }
+                } else {
+                    Button(
+                        onClick = {
+                            calendarSignInLauncher.launch(viewModel.getCalendarSignInIntent())
+                        }
+                    ) { Text("연결") }
+                }
+            },
+        )
+
+        Spacer(Modifier.height(32.dp))
+    }
+
+    // 나이트 리뷰 시간 선택
+    if (uiState.showNightReviewTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = uiState.settings.nightReviewHour,
+            initialMinute = uiState.settings.nightReviewMinute,
+        )
+        AlertDialog(
+            onDismissRequest = viewModel::hideNightReviewPicker,
+            title = { Text("나이트 리뷰 시각") },
+            text = { TimePicker(state = timeState) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setNightReviewTime(timeState.hour, timeState.minute, context)
+                }) { Text("확인") }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::hideNightReviewPicker) { Text("취소") }
+            },
+        )
+    }
+
+    // 집요한 알림 간격 선택
+    if (uiState.showNagIntervalPicker) {
+        AlertDialog(
+            onDismissRequest = viewModel::hideNagIntervalPicker,
+            title = { Text("반복 간격") },
+            text = {
+                Column {
+                    NAG_INTERVALS.forEach { min ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.setNagInterval(min) }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = uiState.settings.nagIntervalMinutes == min,
+                                onClick = { viewModel.setNagInterval(min) },
+                            )
+                            Text("${min}분")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::hideNagIntervalPicker) { Text("닫기") }
+            },
+        )
+    }
+
+    // 출근 시각 선택
+    if (uiState.showWorkStartPicker) {
+        TimePickerBottomSheet(
+            title = "출근 시각",
+            initialHour = uiState.lifeSchedule.workStartHour,
+            initialMinute = uiState.lifeSchedule.workStartMinute,
+            onDismiss = viewModel::hideWorkStartPicker,
+            onConfirm = { h, m -> viewModel.setWorkStart(h, m) },
+        )
+    }
+
+    // 퇴근 시각 선택
+    if (uiState.showWorkEndPicker) {
+        TimePickerBottomSheet(
+            title = "퇴근 시각",
+            initialHour = uiState.lifeSchedule.workEndHour,
+            initialMinute = uiState.lifeSchedule.workEndMinute,
+            onDismiss = viewModel::hideWorkEndPicker,
+            onConfirm = { h, m -> viewModel.setWorkEnd(h, m) },
+        )
+    }
+
+    // 통근 시간 입력
+    if (uiState.showCommuteInput) {
+        CommuteMinutesBottomSheet(
+            initialMinutes = uiState.lifeSchedule.commuteMinutes,
+            onDismiss = viewModel::hideCommuteInput,
+            onConfirm = { viewModel.setCommuteMinutes(it) },
+        )
+    }
+
+    // 점심 시간 선택
+    if (uiState.showLunchPicker) {
+        TimePickerBottomSheet(
+            title = "점심 시간",
+            initialHour = uiState.lifeSchedule.lunchHour,
+            initialMinute = uiState.lifeSchedule.lunchMinute,
+            onDismiss = viewModel::hideLunchPicker,
+            onConfirm = { h, m -> viewModel.setLunchTime(h, m) },
+        )
+    }
+
+    // 저녁 식사 선택
+    if (uiState.showDinnerPicker) {
+        TimePickerBottomSheet(
+            title = "저녁 식사",
+            initialHour = uiState.lifeSchedule.dinnerHour,
+            initialMinute = uiState.lifeSchedule.dinnerMinute,
+            onDismiss = viewModel::hideDinnerPicker,
+            onConfirm = { h, m -> viewModel.setDinnerTime(h, m) },
+        )
+    }
+
+    // 기상 시각 선택
+    if (uiState.showWakeUpPicker) {
+        TimePickerBottomSheet(
+            title = "기상 시각",
+            initialHour = uiState.lifeSchedule.wakeUpHour,
+            initialMinute = uiState.lifeSchedule.wakeUpMinute,
+            onDismiss = viewModel::hideWakeUpPicker,
+            onConfirm = { h, m -> viewModel.setWakeUpTime(h, m) },
+        )
+    }
+
+    // 취침 시각 선택
+    if (uiState.showBedtimePicker) {
+        TimePickerBottomSheet(
+            title = "취침 시각",
+            initialHour = uiState.lifeSchedule.bedtimeHour,
+            initialMinute = uiState.lifeSchedule.bedtimeMinute,
+            onDismiss = viewModel::hideBedtimePicker,
+            onConfirm = { h, m -> viewModel.setBedtimeTime(h, m) },
+        )
+    }
+
+    // 프리미엄 안내 다이얼로그
+    if (uiState.showPremiumDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::hidePremiumDialog,
+            title = { Text("프리미엄 기능") },
+            text = {
+                Column {
+                    Text(
+                        "생활 패턴을 더 세밀하게 설정하면,\n" +
+                            "'퇴근길에 다이소'와 '집 가서 운동'을 구분할 수 있어요."
+                    )
+                    val message = when {
+                        uiState.isDebugPremiumUnlock -> "디버그 빌드: 프리미엄 활성화됨"
+                        uiState.premiumMessage != null -> uiState.premiumMessage
+                        else -> null
+                    }
+                    if (message != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = message,
+                            color = if (uiState.isDebugPremiumUnlock) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (!uiState.isDebugPremiumUnlock) {
+                    TextButton(
+                        enabled = !uiState.isPurchaseInProgress,
+                        onClick = {
+                            context.findActivity()?.let(viewModel::launchPremiumPurchase)
+                        },
+                    ) {
+                        Text(if (uiState.isPurchaseInProgress) "연결 중" else "구독 시작")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::hidePremiumDialog) { Text("나중에") }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimePickerBottomSheet(
+    title: String,
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+) {
+    var selectedHour by remember { mutableIntStateOf(initialHour) }
+    var selectedMinute by remember { mutableIntStateOf(initialMinute) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            TimeScrollPicker(
+                initialHour = selectedHour,
+                initialMinute = selectedMinute,
+                onTimeSelected = { h, m ->
+                    selectedHour = h
+                    selectedMinute = m
+                },
+                minuteInterval = 1,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { onConfirm(selectedHour, selectedMinute) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("확인")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CommuteMinutesBottomSheet(
+    initialMinutes: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    var minutes by remember { mutableIntStateOf(initialMinutes) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 32.dp),
+        ) {
+            Text(
+                text = "통근 시간",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            CommuteMinutesInput(
+                currentMinutes = minutes,
+                onMinutesChange = { minutes = it },
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { onConfirm(minutes) },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("확인")
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommuteMinutesInput(
+    currentMinutes: Int,
+    onMinutesChange: (Int) -> Unit,
+) {
+    var text by remember {
+        mutableStateOf(if (currentMinutes > 0) currentMinutes.toString() else "")
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("통근 시간", modifier = Modifier.weight(1f))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { newValue ->
+                val filtered = newValue.filter { it.isDigit() }.take(3)
+                text = filtered
+                onMinutesChange(filtered.toIntOrNull() ?: 0)
+            },
+            modifier = Modifier.width(96.dp),
+            placeholder = { Text("분") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            suffix = { Text("분") },
+        )
+    }
+}
+
+@Composable
+private fun PremiumListItem(
+    title: String,
+    supportingText: String,
+    isPremium: Boolean,
+    onPremiumTap: () -> Unit,
+    onLockedTap: () -> Unit,
+) {
+    ListItem(
+        headlineContent = { Text(if (isPremium) title else "🔒 $title") },
+        supportingContent = { Text(supportingText) },
+        modifier = Modifier.clickable { if (isPremium) onPremiumTap() else onLockedTap() },
+    )
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+private tailrec fun Context.findActivity(): Activity? {
+    return when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SettingsScreenPreview() {
+    TookTheme {
+        Surface {
+            Column(Modifier.fillMaxSize()) {
+                Text("설정 화면 Preview", Modifier.padding(16.dp))
+            }
+        }
+    }
+}

@@ -1,4 +1,4 @@
-package com.took.domain.parser
+package com.dd.took.domain.parser
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

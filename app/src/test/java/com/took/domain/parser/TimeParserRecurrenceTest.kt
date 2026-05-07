@@ -1,6 +1,6 @@
-package com.took.domain.parser
+package com.dd.took.domain.parser
 
-import com.took.domain.model.RecurrenceType
+import com.dd.took.domain.model.RecurrenceType
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.util.Calendar

@@ -1,0 +1,59 @@
+package com.dd.took
+
+import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import com.dd.took.data.local.UserPreferences
+import com.dd.took.notification.CalendarSyncRetryWorker
+import com.dd.took.notification.LogUploadWorker
+import com.dd.took.notification.NightReviewWorker
+import com.dd.took.notification.NightReviewScheduler
+import com.dd.took.notification.NotificationHelper
+import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltAndroidApp
+class TookApp : Application(), Configuration.Provider {
+
+    @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var userPreferences: UserPreferences
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
+
+    override fun onCreate() {
+        super.onCreate()
+
+        NotificationHelper.createChannels(this)
+
+        // 기존 WorkManager 기반 나이트 리뷰를 정리하고 저장된 설정으로 정확한 알람을 등록한다.
+        WorkManager.getInstance(this).apply {
+            cancelUniqueWork(NightReviewWorker.WORK_NAME)
+            pruneWork()
+        }
+        scope.launch {
+            val settings = userPreferences.settings.first()
+            NightReviewScheduler.schedule(
+                this@TookApp,
+                settings.nightReviewHour,
+                settings.nightReviewMinute,
+            )
+        }
+
+        // 로그 업로드 WorkManager 등록 (서버 준비 전까지 no-op)
+        LogUploadWorker.schedule(this)
+
+        // 캘린더 동기화 실패 재시도 (네트워크 연결 시 30분마다)
+        CalendarSyncRetryWorker.schedule(this)
+    }
+}

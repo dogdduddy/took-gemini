@@ -1,4 +1,4 @@
-package com.took.util
+package com.dd.took.util
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test

@@ -1,7 +1,7 @@
--keep class com.took.** { *; }
--keepclassmembers class com.took.data.remote.dto.** { *; }
--keepclassmembers class com.took.domain.model.LogEvent { *; }
--keepclassmembers class com.took.domain.model.LogEvent$* { *; }
+-keep class com.dd.took.** { *; }
+-keepclassmembers class com.dd.took.data.remote.dto.** { *; }
+-keepclassmembers class com.dd.took.domain.model.LogEvent { *; }
+-keepclassmembers class com.dd.took.domain.model.LogEvent$* { *; }
 
 # Moshi
 -keepclasseswithmembers class * {

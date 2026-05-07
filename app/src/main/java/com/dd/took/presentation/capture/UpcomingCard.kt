@@ -1,0 +1,186 @@
+package com.dd.took.presentation.capture
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.dd.took.domain.model.Task
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun UpcomingCard(
+    tasks: List<Task>,
+    beyondCount: Int,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    onTaskTap: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (tasks.isEmpty() && beyondCount == 0) return
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "다가오는 일정",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            val totalCount = tasks.size + beyondCount
+            if (totalCount > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = MaterialTheme.shapes.extraSmall,
+                ) {
+                    Text(
+                        text = "$totalCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Icon(
+                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (isExpanded) "접기" else "펼치기",
+            )
+        }
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(),
+            exit = shrinkVertically(),
+        ) {
+            Column {
+                HorizontalDivider()
+
+                val grouped = groupTasksByDate(tasks)
+                grouped.forEach { (dateLabel, dateTasks) ->
+                    Text(
+                        text = dateLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    )
+                    dateTasks.forEach { task ->
+                        UpcomingTaskRow(
+                            task = task,
+                            onTap = { onTaskTap(task.id) },
+                        )
+                    }
+                }
+
+                if (beyondCount > 0) {
+                    Text(
+                        text = "외 ${beyondCount}개",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
+    val timeStr = task.scheduledAt?.let {
+        SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(it))
+    } ?: ""
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onTap)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (timeStr.isNotEmpty()) {
+            Text(
+                text = timeStr,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(36.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(
+            text = if (task.recurrenceRule != null) "🔁 ${task.parsedTitle}" else task.parsedTitle,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+private fun groupTasksByDate(tasks: List<Task>): Map<String, List<Task>> {
+    val today = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val dayOfWeekNames = arrayOf("일", "월", "화", "수", "목", "금", "토")
+
+    return tasks.groupBy { task ->
+        val taskDay = Calendar.getInstance().apply {
+            timeInMillis = task.scheduledAt ?: 0L
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val diffDays = ((taskDay.timeInMillis - today.timeInMillis) / (24 * 60 * 60 * 1000L)).toInt()
+        val taskCal = Calendar.getInstance().apply { timeInMillis = task.scheduledAt ?: 0L }
+        when (diffDays) {
+            0 -> "오늘"
+            1 -> "내일"
+            2 -> "모레"
+            else -> {
+                val month = taskCal.get(Calendar.MONTH) + 1
+                val day = taskCal.get(Calendar.DAY_OF_MONTH)
+                val dow = dayOfWeekNames[taskCal.get(Calendar.DAY_OF_WEEK) - 1]
+                "${month}월 ${day}일 (${dow})"
+            }
+        }
+    }
+}

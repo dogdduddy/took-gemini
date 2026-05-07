@@ -19,11 +19,11 @@ val localProperties = Properties().apply {
 fun buildConfigString(value: String?): String = "\"${value.orEmpty().replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
-    namespace = "com.took"
+    namespace = "com.dd.took"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.took"
+        applicationId = "com.dd.took"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
