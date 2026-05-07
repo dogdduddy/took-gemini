@@ -432,7 +432,7 @@ private fun EmptyCaptureLog(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(text = "🧠", style = MaterialTheme.typography.titleLarge)
+        Text(text = "\uD83D\uDCA1", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
             text = "머릿속에 떠오르는 것을\n아래에 입력해 보세요",
