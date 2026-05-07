@@ -32,6 +32,42 @@ class LifeSegmentResolverTest {
     // ── 무료 계층 ──────────────────────────────────────────────────────────
 
     @Test
+    fun `기본 미설정 스케줄 - 출근해서 메일 확인이 기본 출근 시각으로 파싱`() {
+        val resolver = LifeSegmentResolver(LifeSchedule(isConfigured = false), isPremium = false)
+        val result = resolver.resolve("출근해서 메일 확인")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("메일 확인")
+        assertThat(result.segment).isEqualTo(LifeSegment.WORK_START)
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(9)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(0)
+    }
+
+    @Test
+    fun `기본 미설정 스케줄 - 퇴근하고 밥 먹기가 무료 폴백 시각으로 파싱`() {
+        val resolver = LifeSegmentResolver(LifeSchedule(isConfigured = false), isPremium = false)
+        val result = resolver.resolve("퇴근하고 밥 먹기")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("밥 먹기")
+        assertThat(result.segment).isEqualTo(LifeSegment.ARRIVE_HOME)
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(18)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(30)
+    }
+
+    @Test
+    fun `기본 미설정 스케줄 - TimeParser도 생활 구간을 Scheduled로 파싱`() {
+        val resolver = LifeSegmentResolver(LifeSchedule(isConfigured = false), isPremium = false)
+        val result = TimeParser().parse("퇴근하고 밥 먹기", resolver)
+
+        assertThat(result).isInstanceOf(TimeParseResult.Scheduled::class.java)
+        val scheduled = result as TimeParseResult.Scheduled
+        assertThat(scheduled.title).isEqualTo("밥 먹기")
+        assertThat(resolvedHour(scheduled.scheduledAt)).isEqualTo(18)
+        assertThat(resolvedMinute(scheduled.scheduledAt)).isEqualTo(30)
+    }
+
+    @Test
     fun `출근해서 메일 확인 - 무료, 출근 시각으로 파싱`() {
         val resolver = LifeSegmentResolver(testSchedule(), isPremium = false)
         val result = resolver.resolve("출근해서 메일 확인")

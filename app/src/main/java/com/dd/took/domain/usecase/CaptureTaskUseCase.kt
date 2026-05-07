@@ -34,9 +34,7 @@ class CaptureTaskUseCase @Inject constructor(
 
         val schedule = userPreferences.getLifeScheduleSync()
         val isPremium = premiumEntitlementRepository.isPremiumNow()
-        val segmentResolver = if (schedule.isConfigured) {
-            LifeSegmentResolver(schedule, isPremium)
-        } else null
+        val segmentResolver = LifeSegmentResolver(schedule, isPremium)
 
         val calendarResolver = if (isPremium) {
             CalendarContextResolver(calendarProviderClient::findNearestEventByKeywords)
