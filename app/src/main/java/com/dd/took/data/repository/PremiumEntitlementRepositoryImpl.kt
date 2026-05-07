@@ -261,8 +261,11 @@ class PremiumEntitlementRepositoryImpl @Inject constructor(
 
     private fun String?.isDeveloperGoogleAccount(): Boolean {
         return !isNullOrBlank() &&
-            BuildConfig.DEVELOPER_GOOGLE_SUB.isNotBlank() &&
-            this == BuildConfig.DEVELOPER_GOOGLE_SUB
+            BuildConfig.DEVELOPER_GOOGLE_SUB
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .contains(this)
     }
 
     private fun publishEntitlement() {
