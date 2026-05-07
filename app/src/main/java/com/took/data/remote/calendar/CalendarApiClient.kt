@@ -2,8 +2,11 @@ package com.took.data.remote.calendar
 
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
 import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
@@ -12,11 +15,26 @@ import com.google.api.services.calendar.Calendar
 import com.google.api.services.calendar.CalendarScopes
 import com.google.api.services.calendar.model.Event
 import com.google.api.services.calendar.model.EventDateTime
+import com.took.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
+
+data class GoogleIdentity(
+    val sub: String?,
+    val email: String?,
+    val emailVerified: Boolean?,
+)
+
+data class CalendarConnectionResult(
+    val connected: Boolean,
+    val accountName: String? = null,
+    val accountSub: String? = null,
+    val errorMessage: String? = null,
+)
 
 @Singleton
 class CalendarApiClient @Inject constructor(
@@ -30,20 +48,69 @@ class CalendarApiClient @Inject constructor(
     fun getConnectedAccountName(): String? =
         GoogleSignIn.getLastSignedInAccount(context)?.email
 
+    fun getConnectedGoogleIdentity(): GoogleIdentity? =
+        GoogleSignIn.getLastSignedInAccount(context)?.toGoogleIdentity()
+
     fun getSignInIntent(): Intent {
-        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        val builder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestScopes(
                 com.google.android.gms.common.api.Scope(CalendarScopes.CALENDAR)
             )
-            .build()
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
+            builder.requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+        }
+        val options = builder.build()
         return GoogleSignIn.getClient(context, options).signInIntent
     }
 
+    fun parseSignInResult(data: Intent?): CalendarConnectionResult {
+        val account = try {
+            GoogleSignIn.getSignedInAccountFromIntent(data)
+                .getResult(ApiException::class.java)
+        } catch (e: ApiException) {
+            return CalendarConnectionResult(
+                connected = false,
+                errorMessage = "캘린더 연결에 실패했어요. (${e.statusCode})",
+            )
+        } catch (e: RuntimeException) {
+            return CalendarConnectionResult(
+                connected = false,
+                errorMessage = "캘린더 연결 결과를 확인하지 못했어요.",
+            )
+        }
+
+        if (account == null) {
+            return CalendarConnectionResult(
+                connected = false,
+                errorMessage = "선택된 Google 계정을 확인하지 못했어요.",
+            )
+        }
+
+        val hasCalendarScope = account.grantedScopes.any { it.scopeUri == CalendarScopes.CALENDAR }
+        if (!hasCalendarScope) {
+            return CalendarConnectionResult(
+                connected = false,
+                accountName = account.email,
+                errorMessage = "Google 캘린더 권한이 승인되지 않았어요.",
+            )
+        }
+
+        val identity = account.toGoogleIdentity()
+        return CalendarConnectionResult(
+            connected = true,
+            accountName = identity.email ?: account.email,
+            accountSub = identity.sub,
+        )
+    }
+
     suspend fun signOut() = withContext(Dispatchers.IO) {
-        val options = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+        val builder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
-            .build()
+        if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
+            builder.requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+        }
+        val options = builder.build()
         GoogleSignIn.getClient(context, options).signOut()
     }
 
@@ -113,5 +180,22 @@ class CalendarApiClient @Inject constructor(
         } catch (e: Exception) {
             false
         }
+    }
+
+    private fun GoogleSignInAccount.toGoogleIdentity(): GoogleIdentity {
+        val claims = idToken?.decodeJwtPayload()
+        return GoogleIdentity(
+            sub = claims?.optString("sub")?.takeIf { it.isNotBlank() },
+            email = claims?.optString("email")?.takeIf { it.isNotBlank() } ?: email,
+            emailVerified = claims?.optBoolean("email_verified"),
+        )
+    }
+
+    private fun String.decodeJwtPayload(): JSONObject? {
+        val payload = split('.').getOrNull(1) ?: return null
+        return runCatching {
+            val json = String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+            JSONObject(json)
+        }.getOrNull()
     }
 }

@@ -5,10 +5,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.billingclient.api.BillingClient
+import com.took.BuildConfig
 import com.took.data.local.UserPreferences
 import com.took.data.local.UserSettings
 import com.took.data.remote.calendar.CalendarApiClient
 import com.took.domain.parser.LifeSchedule
+import com.took.domain.repository.PremiumEntitlementRepository
 import com.took.notification.NightReviewScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +23,13 @@ import javax.inject.Inject
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val lifeSchedule: LifeSchedule = LifeSchedule(),
-    val isPremium: Boolean = true,
+    val isPremium: Boolean = BuildConfig.PREMIUM_DEBUG_UNLOCK,
+    val isDebugPremiumUnlock: Boolean = BuildConfig.PREMIUM_DEBUG_UNLOCK,
+    val isPurchaseInProgress: Boolean = false,
+    val premiumMessage: String? = null,
     val isCalendarConnected: Boolean = false,
     val calendarAccountName: String? = null,
+    val calendarMessage: String? = null,
     val showNightReviewTimePicker: Boolean = false,
     val showNagIntervalPicker: Boolean = false,
     val showWorkStartPicker: Boolean = false,
@@ -39,6 +46,7 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val userPreferences: UserPreferences,
     private val calendarApiClient: CalendarApiClient,
+    private val premiumEntitlementRepository: PremiumEntitlementRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -62,19 +70,38 @@ class SettingsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            userPreferences.isPremiumFlow.collect { premium ->
+            premiumEntitlementRepository.isPremium.collect { premium ->
                 _uiState.update { it.copy(isPremium = premium) }
             }
+        }
+        viewModelScope.launch {
+            runCatching { premiumEntitlementRepository.refreshPurchases() }
         }
     }
 
     fun getCalendarSignInIntent(): Intent = calendarApiClient.getSignInIntent()
 
-    fun onCalendarSignInResult(context: Context, resultCode: Int, data: Intent?) {
-        if (resultCode == Activity.RESULT_OK) {
-            val account = calendarApiClient.getConnectedAccountName()
-            viewModelScope.launch {
-                userPreferences.setCalendarConnected(true, account)
+    fun onCalendarSignInResult(resultCode: Int, data: Intent?) {
+        if (resultCode != Activity.RESULT_OK) {
+            _uiState.update { it.copy(calendarMessage = "캘린더 연결이 취소되었어요.") }
+            return
+        }
+
+        val result = calendarApiClient.parseSignInResult(data)
+        viewModelScope.launch {
+            userPreferences.setCalendarConnected(
+                connected = result.connected,
+                accountName = result.accountName,
+                accountSub = result.accountSub,
+            )
+            _uiState.update {
+                it.copy(
+                    calendarMessage = if (result.connected) {
+                        "캘린더가 연결되었어요."
+                    } else {
+                        result.errorMessage ?: "캘린더 연결에 실패했어요."
+                    },
+                )
             }
         }
     }
@@ -205,5 +232,38 @@ class SettingsViewModel @Inject constructor(
     fun showBedtimePicker() = _uiState.update { it.copy(showBedtimePicker = true) }
     fun hideBedtimePicker() = _uiState.update { it.copy(showBedtimePicker = false) }
     fun showPremiumDialog() = _uiState.update { it.copy(showPremiumDialog = true) }
-    fun hidePremiumDialog() = _uiState.update { it.copy(showPremiumDialog = false) }
+    fun hidePremiumDialog() = _uiState.update { it.copy(showPremiumDialog = false, premiumMessage = null) }
+
+    fun launchPremiumPurchase(activity: Activity) {
+        if (BuildConfig.PREMIUM_DEBUG_UNLOCK) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPurchaseInProgress = true, premiumMessage = null) }
+            val result = runCatching {
+                premiumEntitlementRepository.launchPurchase(activity)
+            }.getOrElse {
+                _uiState.update {
+                    it.copy(
+                        isPurchaseInProgress = false,
+                        premiumMessage = "결제 서비스를 사용할 수 없어요. 잠시 후 다시 시도해 주세요.",
+                    )
+                }
+                return@launch
+            }
+            val message = when (result.responseCode) {
+                BillingClient.BillingResponseCode.OK -> "Google Play 결제 화면에서 구독을 완료해 주세요."
+                BillingClient.BillingResponseCode.USER_CANCELED -> "구독이 취소되었어요."
+                BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> "이미 프리미엄 권한이 활성화되어 있어요."
+                BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> "프리미엄 상품을 찾을 수 없어요. Play Console 설정을 확인해 주세요."
+                BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "이 기기에서는 Google Play 결제를 사용할 수 없어요."
+                else -> "구독을 시작하지 못했어요. (${result.responseCode})"
+            }
+            _uiState.update {
+                it.copy(
+                    isPurchaseInProgress = false,
+                    premiumMessage = message,
+                    showPremiumDialog = result.responseCode != BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED,
+                )
+            }
+        }
+    }
 }

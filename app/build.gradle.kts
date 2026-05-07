@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,6 +8,15 @@ plugins {
     alias(libs.plugins.hilt)
     id("kotlin-parcelize")
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun buildConfigString(value: String?): String = "\"${value.orEmpty().replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
     namespace = "com.took"
@@ -25,10 +36,27 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release"){
+            storeFile = file("..\\key\\took-release-key.jks")
+            storePassword = "REMOVED"
+            keyAlias = "took_release_key"
+            keyPassword = "REMOVED"
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
             buildConfigField("Boolean", "ENABLE_SERVER_SYNC", "false")
+            buildConfigField("Boolean", "PREMIUM_DEBUG_UNLOCK", "true")
+            buildConfigField("String", "PREMIUM_SUBSCRIPTION_PRODUCT_ID", "\"took_premium_monthly\"")
+            buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))
+
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            resValue("string", "app_name", "Took.dev")
         }
         release {
             isMinifyEnabled = true
@@ -38,6 +66,16 @@ android {
             )
             buildConfigField("String", "API_BASE_URL", "\"https://api.took.app/\"")
             buildConfigField("Boolean", "ENABLE_SERVER_SYNC", "false")
+            buildConfigField("Boolean", "PREMIUM_DEBUG_UNLOCK", "false")
+            buildConfigField("String", "PREMIUM_SUBSCRIPTION_PRODUCT_ID", "\"took_premium_monthly\"")
+            buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))
+            signingConfig = signingConfigs.getByName("release")
+
+
+            applicationIdSuffix = ".rel"
+            versionNameSuffix = "-rel"
+            resValue("string", "app_name", "Took.rel")
         }
     }
 
@@ -126,6 +164,7 @@ dependencies {
 
     // Google
     implementation(libs.play.services.auth)
+    implementation(libs.billing)
     implementation("com.google.api-client:google-api-client-android:2.6.0") {
         exclude(group = "org.apache.httpcomponents")
     }

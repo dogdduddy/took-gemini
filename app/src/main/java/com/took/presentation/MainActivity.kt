@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.took.domain.model.LogEvent
+import com.took.domain.repository.PremiumEntitlementRepository
 import com.took.domain.usecase.LogEventUseCase
 import com.took.notification.NotificationHelper
 import com.took.presentation.common.BottomNavBar
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var logEventUseCase: LogEventUseCase
     @Inject lateinit var sessionTracker: SessionTracker
+    @Inject lateinit var premiumEntitlementRepository: PremiumEntitlementRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var navController: NavController? = null
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
             logEventUseCase { ts, sid ->
                 LogEvent.AppOpened(timestamp = ts, sessionId = sid)
             }
+            runCatching { premiumEntitlementRepository.refreshPurchases() }
         }
 
         val startScreen = intent?.getStringExtra("start_screen")

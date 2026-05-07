@@ -1,6 +1,9 @@
 package com.took.presentation.settings
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -67,7 +70,7 @@ fun SettingsScreen(
     val calendarSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        viewModel.onCalendarSignInResult(context, result.resultCode, result.data)
+        viewModel.onCalendarSignInResult(result.resultCode, result.data)
     }
 
     var hasCalendarReadPermission by remember {
@@ -237,9 +240,9 @@ fun SettingsScreen(
             headlineContent = { Text("캘린더 연동") },
             supportingContent = {
                 if (uiState.isCalendarConnected) {
-                    Text("연결됨: ${uiState.calendarAccountName ?: ""}")
+                    Text(uiState.calendarMessage ?: "연결됨: ${uiState.calendarAccountName ?: ""}")
                 } else {
-                    Text("연결되지 않음")
+                    Text(uiState.calendarMessage ?: "연결되지 않음")
                 }
             },
             trailingContent = {
@@ -390,13 +393,41 @@ fun SettingsScreen(
             onDismissRequest = viewModel::hidePremiumDialog,
             title = { Text("프리미엄 기능") },
             text = {
-                Text(
-                    "생활 패턴을 더 세밀하게 설정하면,\n" +
-                    "'퇴근길에 다이소'와 '집 가서 운동'을 구분할 수 있어요."
-                )
+                Column {
+                    Text(
+                        "생활 패턴을 더 세밀하게 설정하면,\n" +
+                            "'퇴근길에 다이소'와 '집 가서 운동'을 구분할 수 있어요."
+                    )
+                    val message = when {
+                        uiState.isDebugPremiumUnlock -> "디버그 빌드: 프리미엄 활성화됨"
+                        uiState.premiumMessage != null -> uiState.premiumMessage
+                        else -> null
+                    }
+                    if (message != null) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = message,
+                            color = if (uiState.isDebugPremiumUnlock) {
+                                MaterialTheme.colorScheme.secondary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = viewModel::hidePremiumDialog) { Text("프리미엄 알아보기") }
+                if (!uiState.isDebugPremiumUnlock) {
+                    TextButton(
+                        enabled = !uiState.isPurchaseInProgress,
+                        onClick = {
+                            context.findActivity()?.let(viewModel::launchPremiumPurchase)
+                        },
+                    ) {
+                        Text(if (uiState.isPurchaseInProgress) "연결 중" else "구독 시작")
+                    }
+                }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::hidePremiumDialog) { Text("나중에") }
@@ -546,6 +577,14 @@ private fun SectionHeader(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? {
+    return when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
 }
 
 @PreviewLightDark

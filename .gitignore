@@ -9,6 +9,14 @@
 .idea/workspace.xml
 .idea/modules.xml
 .idea/deploymentTargetSelector.xml
+.idea/
 
 .kotlin/
 *.log
+
+local.properties
+/key
+
+.DS_Store
+
+build/

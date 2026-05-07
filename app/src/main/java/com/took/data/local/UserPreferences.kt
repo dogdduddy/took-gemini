@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.took.domain.parser.LifeSchedule
@@ -24,6 +25,13 @@ data class UserSettings(
     val nagIntervalMinutes: Int = 5,
     val isCalendarConnected: Boolean = false,
     val calendarAccountName: String? = null,
+    val calendarAccountSub: String? = null,
+)
+
+data class PremiumPurchaseCache(
+    val purchaseToken: String? = null,
+    val productId: String? = null,
+    val lastCheckedAtMillis: Long = 0L,
 )
 
 @Singleton
@@ -36,6 +44,7 @@ class UserPreferences @Inject constructor(
         private val KEY_NAG_INTERVAL = intPreferencesKey("nag_interval_minutes")
         private val KEY_CALENDAR_CONNECTED = booleanPreferencesKey("calendar_connected")
         private val KEY_CALENDAR_ACCOUNT = stringPreferencesKey("calendar_account_name")
+        private val KEY_CALENDAR_ACCOUNT_SUB = stringPreferencesKey("calendar_account_sub")
 
         // === LifeSchedule 키 ===
         private val WORK_START_HOUR = intPreferencesKey("work_start_hour")
@@ -52,7 +61,9 @@ class UserPreferences @Inject constructor(
         private val WAKE_UP_MINUTE = intPreferencesKey("wake_up_minute")
         private val BEDTIME_HOUR = intPreferencesKey("bedtime_hour")
         private val BEDTIME_MINUTE = intPreferencesKey("bedtime_minute")
-        private val IS_PREMIUM = booleanPreferencesKey("is_premium")
+        private val PREMIUM_PURCHASE_TOKEN = stringPreferencesKey("premium_purchase_token")
+        private val PREMIUM_PRODUCT_ID = stringPreferencesKey("premium_product_id")
+        private val PREMIUM_LAST_CHECKED_AT = longPreferencesKey("premium_last_checked_at")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -62,6 +73,7 @@ class UserPreferences @Inject constructor(
             nagIntervalMinutes = prefs[KEY_NAG_INTERVAL] ?: 5,
             isCalendarConnected = prefs[KEY_CALENDAR_CONNECTED] ?: false,
             calendarAccountName = prefs[KEY_CALENDAR_ACCOUNT],
+            calendarAccountSub = prefs[KEY_CALENDAR_ACCOUNT_SUB],
         )
     }
 
@@ -84,14 +96,31 @@ class UserPreferences @Inject constructor(
         )
     }
 
-    // IS_PREMIUM은 결제 기능 구현 전까지 항상 false
-    val isPremiumFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
-        prefs[IS_PREMIUM] ?: true
+    val premiumPurchaseCache: Flow<PremiumPurchaseCache> = context.dataStore.data.map { prefs ->
+        PremiumPurchaseCache(
+            purchaseToken = prefs[PREMIUM_PURCHASE_TOKEN],
+            productId = prefs[PREMIUM_PRODUCT_ID],
+            lastCheckedAtMillis = prefs[PREMIUM_LAST_CHECKED_AT] ?: 0L,
+        )
     }
 
     suspend fun getLifeScheduleSync(): LifeSchedule = lifeSchedule.first()
 
-    suspend fun getIsPremiumSync(): Boolean = isPremiumFlow.first()
+    suspend fun cachePremiumPurchase(purchaseToken: String, productId: String, checkedAtMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[PREMIUM_PURCHASE_TOKEN] = purchaseToken
+            prefs[PREMIUM_PRODUCT_ID] = productId
+            prefs[PREMIUM_LAST_CHECKED_AT] = checkedAtMillis
+        }
+    }
+
+    suspend fun clearPremiumPurchaseCache() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(PREMIUM_PURCHASE_TOKEN)
+            prefs.remove(PREMIUM_PRODUCT_ID)
+            prefs.remove(PREMIUM_LAST_CHECKED_AT)
+        }
+    }
 
     suspend fun setNightReviewTime(hour: Int, minute: Int) {
         context.dataStore.edit { prefs ->
@@ -106,13 +135,22 @@ class UserPreferences @Inject constructor(
         }
     }
 
-    suspend fun setCalendarConnected(connected: Boolean, accountName: String? = null) {
+    suspend fun setCalendarConnected(
+        connected: Boolean,
+        accountName: String? = null,
+        accountSub: String? = null,
+    ) {
         context.dataStore.edit { prefs ->
             prefs[KEY_CALENDAR_CONNECTED] = connected
             if (accountName != null) {
                 prefs[KEY_CALENDAR_ACCOUNT] = accountName
             } else {
                 prefs.remove(KEY_CALENDAR_ACCOUNT)
+            }
+            if (accountSub != null) {
+                prefs[KEY_CALENDAR_ACCOUNT_SUB] = accountSub
+            } else {
+                prefs.remove(KEY_CALENDAR_ACCOUNT_SUB)
             }
         }
     }

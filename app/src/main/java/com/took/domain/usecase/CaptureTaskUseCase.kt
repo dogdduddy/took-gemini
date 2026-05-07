@@ -11,6 +11,7 @@ import com.took.domain.parser.LifeSegmentResolver
 import com.took.domain.parser.TimeParseResult
 import com.took.domain.parser.TimeParser
 import com.took.domain.repository.LlmParserRepository
+import com.took.domain.repository.PremiumEntitlementRepository
 import com.took.domain.repository.TaskRepository
 import java.util.Calendar
 import java.util.UUID
@@ -22,6 +23,7 @@ class CaptureTaskUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
     private val logEventUseCase: LogEventUseCase,
     private val userPreferences: UserPreferences,
+    private val premiumEntitlementRepository: PremiumEntitlementRepository,
     private val calendarProviderClient: CalendarProviderClient,
 ) {
     suspend operator fun invoke(rawInput: String): CaptureResult {
@@ -31,7 +33,7 @@ class CaptureTaskUseCase @Inject constructor(
         val startTime = System.currentTimeMillis()
 
         val schedule = userPreferences.getLifeScheduleSync()
-        val isPremium = userPreferences.getIsPremiumSync()
+        val isPremium = premiumEntitlementRepository.isPremiumNow()
         val segmentResolver = if (schedule.isConfigured) {
             LifeSegmentResolver(schedule, isPremium)
         } else null
