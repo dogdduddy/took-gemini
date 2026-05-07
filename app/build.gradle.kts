@@ -20,13 +20,13 @@ fun buildConfigString(value: String?): String = "\"${value.orEmpty().replace("\\
 
 android {
     namespace = "com.dd.took"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.dd.took"
         minSdk = 26
-        targetSdk = 36
-        versionCode = 1
+        targetSdk = 35
+        versionCode = 2
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -71,11 +71,6 @@ android {
             buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))
             signingConfig = signingConfigs.getByName("release")
-
-
-            applicationIdSuffix = ".rel"
-            versionNameSuffix = "-rel"
-            resValue("string", "app_name", "Took.rel")
         }
     }
 
