@@ -49,7 +49,7 @@ android {
         debug {
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8000/\"")
             buildConfigField("Boolean", "ENABLE_SERVER_SYNC", "false")
-            buildConfigField("Boolean", "PREMIUM_DEBUG_UNLOCK", "true")
+            buildConfigField("Boolean", "PREMIUM_DEBUG_UNLOCK", "false")
             buildConfigField("String", "PREMIUM_SUBSCRIPTION_PRODUCT_ID", "\"took_premium_monthly\"")
             buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))

@@ -12,14 +12,22 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -27,6 +35,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -49,12 +59,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.presentation.common.TimeScrollPicker
+import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 
 private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
@@ -66,6 +78,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val colors = LocalTookColors.current
 
     val calendarSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -97,166 +110,126 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
 
-        // 알림 권한
-        SectionHeader("알림")
-        ListItem(
-            headlineContent = { Text("알림 권한") },
-            supportingContent = {
-                Text(
-                    if (hasNotificationPermission) "허용됨"
-                    else "거부됨 — 탭하여 설정 열기",
-                    color = if (hasNotificationPermission)
-                        MaterialTheme.colorScheme.secondary
-                    else
-                        MaterialTheme.colorScheme.error,
-                )
-            },
-            modifier = if (!hasNotificationPermission) Modifier.clickable {
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).also {
-                    it.data = Uri.fromParts("package", context.packageName, null)
-                    context.startActivity(it)
-                }
-            } else Modifier,
-        )
+        SettingsSection("알림") {
+            SettingsRow(
+                label = "알림 권한",
+                value = if (hasNotificationPermission) "허용됨" else "거부됨",
+                last = true,
+                onClick = if (!hasNotificationPermission) {
+                    {
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).also {
+                            it.data = Uri.fromParts("package", context.packageName, null)
+                            context.startActivity(it)
+                        }
+                    }
+                } else null,
+            )
+        }
 
-        Divider()
+        SettingsSection("보관함 알림") {
+            SettingsRow(
+                label = "알림 시각",
+                value = "%02d:%02d".format(
+                    uiState.settings.nightReviewHour,
+                    uiState.settings.nightReviewMinute,
+                ),
+                last = true,
+                onClick = viewModel::showNightReviewPicker,
+            )
+        }
 
-        // 나이트 리뷰
-        SectionHeader("나이트 리뷰")
-        ListItem(
-            headlineContent = { Text("리뷰 시각") },
-            supportingContent = {
-                val h = uiState.settings.nightReviewHour
-                val m = uiState.settings.nightReviewMinute
-                Text("%02d:%02d".format(h, m))
-            },
-            modifier = Modifier.clickable { viewModel.showNightReviewPicker() },
-        )
+        SettingsSection("집요한 알림") {
+            SettingsRow(
+                label = "반복 간격",
+                value = "${uiState.settings.nagIntervalMinutes}분",
+                last = true,
+                onClick = viewModel::showNagIntervalPicker,
+            )
+        }
 
-        Divider()
+        SettingsSection("생활 패턴") {
+            SettingsRow(
+                label = "출근 시각",
+                value = "%02d:%02d".format(
+                    uiState.lifeSchedule.workStartHour,
+                    uiState.lifeSchedule.workStartMinute,
+                ),
+                onClick = viewModel::showWorkStartPicker,
+            )
+            SettingsRow(
+                label = "퇴근 시각",
+                value = "%02d:%02d".format(
+                    uiState.lifeSchedule.workEndHour,
+                    uiState.lifeSchedule.workEndMinute,
+                ),
+                onClick = viewModel::showWorkEndPicker,
+            )
+            SettingsRow(
+                label = "통근 시간",
+                value = uiState.lifeSchedule.commuteMinutes
+                    .takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
+                premium = !uiState.isPremium,
+                onClick = if (uiState.isPremium) viewModel::showCommuteInput else viewModel::showPremiumDialog,
+            )
+            SettingsRow(
+                label = "점심 시간",
+                value = "%02d:%02d".format(
+                    uiState.lifeSchedule.lunchHour,
+                    uiState.lifeSchedule.lunchMinute,
+                ),
+                premium = !uiState.isPremium,
+                onClick = if (uiState.isPremium) viewModel::showLunchPicker else viewModel::showPremiumDialog,
+            )
+            SettingsRow(
+                label = "저녁 시간",
+                value = "%02d:%02d".format(
+                    uiState.lifeSchedule.dinnerHour,
+                    uiState.lifeSchedule.dinnerMinute,
+                ),
+                premium = !uiState.isPremium,
+                onClick = if (uiState.isPremium) viewModel::showDinnerPicker else viewModel::showPremiumDialog,
+            )
+            SettingsRow(
+                label = "기상 시각",
+                value = "%02d:%02d".format(
+                    uiState.lifeSchedule.wakeUpHour,
+                    uiState.lifeSchedule.wakeUpMinute,
+                ),
+                premium = !uiState.isPremium,
+                onClick = if (uiState.isPremium) viewModel::showWakeUpPicker else viewModel::showPremiumDialog,
+            )
+            SettingsRow(
+                label = "취침 시각",
+                value = "%02d:%02d".format(
+                    uiState.lifeSchedule.bedtimeHour,
+                    uiState.lifeSchedule.bedtimeMinute,
+                ),
+                premium = !uiState.isPremium,
+                last = true,
+                onClick = if (uiState.isPremium) viewModel::showBedtimePicker else viewModel::showPremiumDialog,
+            )
+        }
 
-        // 집요한 알림 간격
-        SectionHeader("집요한 알림")
-        ListItem(
-            headlineContent = { Text("반복 간격") },
-            supportingContent = { Text("${uiState.settings.nagIntervalMinutes}분") },
-            modifier = Modifier.clickable { viewModel.showNagIntervalPicker() },
-        )
-
-        Divider()
-
-        // 생활 패턴
-        SectionHeader("생활 패턴")
-        ListItem(
-            headlineContent = { Text("출근 시각") },
-            supportingContent = {
-                val h = uiState.lifeSchedule.workStartHour
-                val m = uiState.lifeSchedule.workStartMinute
-                Text("%02d:%02d".format(h, m))
-            },
-            modifier = Modifier.clickable { viewModel.showWorkStartPicker() },
-        )
-        ListItem(
-            headlineContent = { Text("퇴근 시각") },
-            supportingContent = {
-                val h = uiState.lifeSchedule.workEndHour
-                val m = uiState.lifeSchedule.workEndMinute
-                Text("%02d:%02d".format(h, m))
-            },
-            modifier = Modifier.clickable { viewModel.showWorkEndPicker() },
-        )
-
-        PremiumListItem(
-            title = "통근 시간",
-            supportingText = uiState.lifeSchedule.commuteMinutes
-                .takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
-            isPremium = uiState.isPremium,
-            onPremiumTap = viewModel::showCommuteInput,
-            onLockedTap = viewModel::showPremiumDialog,
-        )
-        PremiumListItem(
-            title = "점심 시간",
-            supportingText = "%02d:%02d".format(
-                uiState.lifeSchedule.lunchHour,
-                uiState.lifeSchedule.lunchMinute,
-            ),
-            isPremium = uiState.isPremium,
-            onPremiumTap = viewModel::showLunchPicker,
-            onLockedTap = viewModel::showPremiumDialog,
-        )
-        PremiumListItem(
-            title = "저녁 식사",
-            supportingText = "%02d:%02d".format(
-                uiState.lifeSchedule.dinnerHour,
-                uiState.lifeSchedule.dinnerMinute,
-            ),
-            isPremium = uiState.isPremium,
-            onPremiumTap = viewModel::showDinnerPicker,
-            onLockedTap = viewModel::showPremiumDialog,
-        )
-        PremiumListItem(
-            title = "기상 시각",
-            supportingText = "%02d:%02d".format(
-                uiState.lifeSchedule.wakeUpHour,
-                uiState.lifeSchedule.wakeUpMinute,
-            ),
-            isPremium = uiState.isPremium,
-            onPremiumTap = viewModel::showWakeUpPicker,
-            onLockedTap = viewModel::showPremiumDialog,
-        )
-        PremiumListItem(
-            title = "취침 시각",
-            supportingText = "%02d:%02d".format(
-                uiState.lifeSchedule.bedtimeHour,
-                uiState.lifeSchedule.bedtimeMinute,
-            ),
-            isPremium = uiState.isPremium,
-            onPremiumTap = viewModel::showBedtimePicker,
-            onLockedTap = viewModel::showPremiumDialog,
-        )
-
-        Divider()
-
-        // Google Calendar
-        SectionHeader("Google 캘린더")
-        ListItem(
-            headlineContent = { Text("캘린더 읽기 권한") },
-            supportingContent = {
-                Text(
-                    if (hasCalendarReadPermission) "허용됨" else "거부됨 — 탭하여 권한 요청",
-                    color = if (hasCalendarReadPermission)
-                        MaterialTheme.colorScheme.secondary
-                    else
-                        MaterialTheme.colorScheme.error,
-                )
-            },
-            modifier = if (!hasCalendarReadPermission) Modifier.clickable {
-                calendarReadPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-            } else Modifier,
-        )
-        ListItem(
-            headlineContent = { Text("캘린더 연동") },
-            supportingContent = {
-                if (uiState.isCalendarConnected) {
-                    Text(uiState.calendarMessage ?: "연결됨: ${uiState.calendarAccountName ?: ""}")
-                } else {
-                    Text(uiState.calendarMessage ?: "연결되지 않음")
-                }
-            },
-            trailingContent = {
-                if (uiState.isCalendarConnected) {
-                    OutlinedButton(onClick = viewModel::disconnectCalendar) { Text("해제") }
-                } else {
-                    Button(
-                        onClick = {
+        SettingsSection("캘린더") {
+            SettingsRow(
+                label = "Google 캘린더 연동",
+                value = if (uiState.isCalendarConnected) "연결됨" else "연결 안 됨",
+                last = true,
+                onClick = {
+                    if (hasCalendarReadPermission) {
+                        if (uiState.isCalendarConnected) {
+                            viewModel.disconnectCalendar()
+                        } else {
                             calendarSignInLauncher.launch(viewModel.getCalendarSignInIntent())
                         }
-                    ) { Text("연결") }
-                }
-            },
-        )
+                    } else {
+                        calendarReadPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
+                    }
+                },
+            )
+        }
 
         Spacer(Modifier.height(32.dp))
     }
@@ -567,6 +540,93 @@ private fun PremiumListItem(
         supportingContent = { Text(supportingText) },
         modifier = Modifier.clickable { if (isPremium) onPremiumTap() else onLockedTap() },
     )
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LocalTookColors.current
+    Column(modifier = Modifier.padding(bottom = 20.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.textMuted,
+            modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
+        )
+        Surface(
+            color = colors.bgCard,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, colors.border),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    label: String,
+    value: String,
+    premium: Boolean = false,
+    last: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = LocalTookColors.current
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = onClick != null) { onClick?.invoke() }
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.text,
+                )
+                if (premium) {
+                    Icon(
+                        Icons.Default.Lock,
+                        contentDescription = "프리미엄",
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (premium) colors.textMuted else colors.textSec,
+                )
+                if (onClick != null) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        if (!last) {
+            HorizontalDivider(color = colors.border)
+        }
+    }
 }
 
 @Composable

@@ -3,26 +3,34 @@ package com.dd.took.presentation.capture
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,7 +52,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -52,8 +62,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
+import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
+import com.dd.took.util.toDisplayTime
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +75,7 @@ fun CaptureScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val focusRequester = remember { FocusRequester() }
+    val colors = LocalTookColors.current
 
     LaunchedEffect(Unit) {
         delay(100)
@@ -80,7 +93,7 @@ fun CaptureScreen(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
     ) {
         AnimatedVisibility(
             visible = uiState.feedback != null,
@@ -93,7 +106,7 @@ fun CaptureScreen(
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
 
         UpcomingCard(
             tasks = uiState.upcomingTasks,
@@ -108,19 +121,12 @@ fun CaptureScreen(
         }
 
         if (uiState.recentTasks.isNotEmpty()) {
-            Text(
-                text = "오늘의 캡처",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-
             val listState = rememberLazyListState()
             LazyColumn(
                 state = listState,
                 reverseLayout = true,
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(uiState.recentTasks, key = { it.id }) { task ->
                     RecentTaskItem(
@@ -132,7 +138,10 @@ fun CaptureScreen(
                 }
             }
         } else {
-            Spacer(Modifier.weight(1f))
+            EmptyCaptureLog(
+                modifier = Modifier.weight(1f),
+                onHintTap = viewModel::onInputChange,
+            )
         }
 
         // 스누즈 바텀시트
@@ -192,26 +201,71 @@ fun CaptureScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        OutlinedTextField(
-            value = uiState.inputText,
-            onValueChange = viewModel::onInputChange,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester),
-            placeholder = { Text("지금 머릿속에 있는 것을 입력하세요…") },
-            trailingIcon = {
+                .height(40.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp),
+                shape = CircleShape,
+                color = colors.bgCard,
+                border = BorderStroke(1.5.dp, colors.border),
+            ) {
+                BasicTextField(
+                    value = uiState.inputText,
+                    onValueChange = viewModel::onInputChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .padding(horizontal = 16.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium.merge(
+                        TextStyle(color = colors.text),
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { viewModel.onSubmit() }),
+                    singleLine = true,
+                    decorationBox = { innerTextField ->
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (uiState.inputText.isBlank()) {
+                                Text(
+                                    text = "지금 생각나는 것을 툭 던지세요!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textMuted,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+            }
+
+            Surface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+                color = colors.accent.copy(alpha = if (uiState.inputText.isNotBlank()) 1f else 0.4f),
+            ) {
                 IconButton(
                     onClick = viewModel::onSubmit,
                     enabled = uiState.inputText.isNotBlank(),
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = "저장")
+                    Icon(
+                        Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "저장",
+                        tint = colors.white,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { viewModel.onSubmit() }),
-            singleLine = true,
-            shape = MaterialTheme.shapes.large,
-        )
+            }
+        }
 
         Spacer(Modifier.height(8.dp))
     }
@@ -260,77 +314,146 @@ private fun RecentTaskItem(
     onReschedule: () -> Unit = {},
     onEdit: () -> Unit = {},
 ) {
-    val prefix = when (task.status) {
-        TaskStatus.SCHEDULED -> if (task.recurrenceRule != null) "🔁 " else "🗓 "
-        TaskStatus.BUFFERED -> "📋 "
-        TaskStatus.COMPLETED -> "✅ "
-        TaskStatus.DELETED -> "🗑 "
-    }
-    val timeLabel = task.scheduledAt?.let { RelativeDateFormatter.format(it) } ?: ""
-    val snoozeLabel = if (task.snoozeCount > 0) " (미룸 ${task.snoozeCount}회)" else ""
+    val colors = LocalTookColors.current
+    val timeLabel = task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 등록됨" }
+        ?: "보관함에 저장됨"
+    val snoozeLabel = if (task.snoozeUntil != null) " · 오늘 ${task.snoozeUntil.toDisplayTime()} 재알림 예정" else ""
+    val nagLabel = if (task.nagCount > 0) " · ${task.nagCount}회 미룸" else ""
     val subtitle = buildString {
-        if (timeLabel.isNotEmpty()) append(timeLabel)
-        if (snoozeLabel.isNotEmpty()) append(snoozeLabel)
+        append(timeLabel)
+        append(snoozeLabel)
+        append(nagLabel)
     }
 
     val canReschedule = task.status == TaskStatus.SCHEDULED || task.status == TaskStatus.BUFFERED
     val canEdit = task.status != TaskStatus.DELETED
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = MaterialTheme.shapes.small,
+        color = colors.bgCard,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, colors.border),
+        shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clickable(
+                    enabled = task.status == TaskStatus.SCHEDULED,
+                    onClick = onTap,
+                )
+                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+            verticalAlignment = Alignment.Top,
         ) {
+            Icon(
+                imageVector = when (task.status) {
+                    TaskStatus.SCHEDULED -> Icons.Default.CalendarToday
+                    TaskStatus.BUFFERED -> Icons.Default.Inbox
+                    TaskStatus.COMPLETED -> Icons.Default.CalendarToday
+                    TaskStatus.DELETED -> Icons.Default.Inbox
+                },
+                contentDescription = null,
+                tint = if (task.status == TaskStatus.SCHEDULED) colors.accent else colors.textMuted,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(18.dp),
+            )
+            Spacer(Modifier.size(10.dp))
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(
-                        enabled = task.status == TaskStatus.SCHEDULED,
-                        onClick = onTap,
+                    .weight(1f),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (task.recurrenceRule != null) {
+                        Icon(
+                            Icons.Default.Repeat,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(Modifier.size(4.dp))
+                    }
+                    Text(
+                        text = task.parsedTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colors.text,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    .padding(vertical = 4.dp),
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (task.snoozeUntil != null || task.nagCount > 0) colors.accent else colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+
+            if (canReschedule || canEdit) {
+                Row {
+                    if (canReschedule) {
+                        IconButton(onClick = onReschedule, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Default.Schedule,
+                                contentDescription = "시간 설정",
+                                modifier = Modifier.size(18.dp),
+                                tint = colors.accent,
+                            )
+                        }
+                    }
+                    if (canEdit) {
+                        IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "수정",
+                                modifier = Modifier.size(18.dp),
+                                tint = colors.textMuted,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyCaptureLog(
+    modifier: Modifier = Modifier,
+    onHintTap: (String) -> Unit,
+) {
+    val colors = LocalTookColors.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 320.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(text = "🧠", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "머릿속에 떠오르는 것을\n아래에 입력해 보세요",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textMuted,
+        )
+        Spacer(Modifier.height(10.dp))
+        listOf("\"7시 다이소 그릇\"", "\"퇴근하고 마트\"", "\"뚜띠 간식\"").forEach { hint ->
+            Surface(
+                color = colors.bgMuted,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .padding(vertical = 3.dp)
+                    .clickable { onHintTap(hint.trim('"')) },
             ) {
                 Text(
-                    text = "$prefix${task.parsedTitle}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
+                    text = hint,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                    color = colors.textMuted,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
-                if (subtitle.isNotEmpty()) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-            }
-
-            if (canReschedule) {
-                IconButton(onClick = onReschedule, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Default.Schedule,
-                        contentDescription = "시간 설정",
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            if (canEdit) {
-                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Default.Edit,
-                        contentDescription = "수정",
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
             }
         }
     }

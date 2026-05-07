@@ -23,9 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dd.took.domain.model.Task
+import com.dd.took.presentation.common.theme.LocalTookColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -41,12 +43,14 @@ fun UpcomingCard(
     modifier: Modifier = Modifier,
 ) {
     if (tasks.isEmpty() && beyondCount == 0) return
+    val colors = LocalTookColors.current
 
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = colors.bgAccent,
         ),
+        shape = MaterialTheme.shapes.large,
     ) {
         Row(
             modifier = Modifier
@@ -58,13 +62,14 @@ fun UpcomingCard(
             Text(
                 text = "다가오는 일정",
                 style = MaterialTheme.typography.titleSmall,
+                color = colors.text,
                 modifier = Modifier.weight(1f),
             )
             val totalCount = tasks.size + beyondCount
             if (totalCount > 0) {
                 Surface(
                     color = MaterialTheme.colorScheme.primary,
-                    shape = MaterialTheme.shapes.extraSmall,
+                    shape = MaterialTheme.shapes.extraLarge,
                 ) {
                     Text(
                         text = "$totalCount",
@@ -78,6 +83,7 @@ fun UpcomingCard(
             Icon(
                 imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = if (isExpanded) "접기" else "펼치기",
+                tint = colors.textMuted,
             )
         }
 
@@ -87,14 +93,14 @@ fun UpcomingCard(
             exit = shrinkVertically(),
         ) {
             Column {
-                HorizontalDivider()
+                HorizontalDivider(color = colors.border)
 
                 val grouped = groupTasksByDate(tasks)
                 grouped.forEach { (dateLabel, dateTasks) ->
                     Text(
                         text = dateLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textMuted,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                     )
                     dateTasks.forEach { task ->
@@ -109,7 +115,7 @@ fun UpcomingCard(
                     Text(
                         text = "외 ${beyondCount}개",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.textSec,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
@@ -122,6 +128,7 @@ fun UpcomingCard(
 
 @Composable
 private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
+    val colors = LocalTookColors.current
     val timeStr = task.scheduledAt?.let {
         SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(it))
     } ?: ""
@@ -136,8 +143,8 @@ private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
         if (timeStr.isNotEmpty()) {
             Text(
                 text = timeStr,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.accentDark,
                 modifier = Modifier.width(36.dp),
             )
             Spacer(Modifier.width(8.dp))
@@ -145,6 +152,7 @@ private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
         Text(
             text = if (task.recurrenceRule != null) "🔁 ${task.parsedTitle}" else task.parsedTitle,
             style = MaterialTheme.typography.bodyMedium,
+            color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

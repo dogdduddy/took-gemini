@@ -1,5 +1,6 @@
 package com.dd.took.presentation.buffer.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,8 +8,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +26,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.toDisplayDateTime
 
@@ -30,32 +39,76 @@ fun BufferTaskCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    val colors = LocalTookColors.current
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.bgCard),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = task.parsedTitle,
                 style = MaterialTheme.typography.bodyLarge,
+                color = colors.text,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = task.createdAt.toDisplayDateTime(),
+                text = "${task.createdAt.toDisplayDateTime()} 캡처",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = colors.textMuted,
             )
             Spacer(Modifier.height(12.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                AssistChip(onClick = onSchedule, label = { Text("시간 선택") })
-                AssistChip(onClick = onTomorrow, label = { Text("내일 10시") })
-                AssistChip(onClick = onWeekend, label = { Text("주말") })
                 AssistChip(
-                    onClick = onDelete,
-                    label = { Text("삭제", color = MaterialTheme.colorScheme.error) },
+                    onClick = onSchedule,
+                    label = { Text("시간 선택") },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Default.AccessTime,
+                            contentDescription = null,
+                        )
+                    },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = colors.bgMuted,
+                        labelColor = colors.textSec,
+                        leadingIconContentColor = colors.textSec,
+                    ),
+                    border = null,
                 )
+                AssistChip(
+                    onClick = onTomorrow,
+                    label = { Text("내일 10시") },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = colors.accentLight,
+                        labelColor = colors.accentDark,
+                    ),
+                    border = null,
+                )
+                AssistChip(
+                    onClick = onWeekend,
+                    label = { Text("주말") },
+                    colors = AssistChipDefaults.assistChipColors(
+                        containerColor = colors.accentLight,
+                        labelColor = colors.accentDark,
+                    ),
+                    border = null,
+                )
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        Icons.Default.DeleteOutline,
+                        contentDescription = "삭제",
+                        tint = colors.danger,
+                    )
+                }
             }
         }
     }

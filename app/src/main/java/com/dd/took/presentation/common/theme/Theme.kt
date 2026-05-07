@@ -1,63 +1,81 @@
 package com.dd.took.presentation.common.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 
 private val LightColors = lightColorScheme(
-    primary = Coral40,
-    primaryContainer = Coral90,
-    secondary = Indigo40,
-    secondaryContainer = Indigo90,
-    tertiary = Orange40,
-    tertiaryContainer = Orange90,
-    background = NeutralGray99,
-    surface = NeutralGray99,
-    onPrimary = NeutralGray99,
-    onSecondary = NeutralGray99,
-    onBackground = NeutralGray10,
-    onSurface = NeutralGray10,
+    primary = TookLightColors.accent,
+    onPrimary = TookLightColors.white,
+    primaryContainer = TookLightColors.accentLight,
+    onPrimaryContainer = TookLightColors.accentDark,
+    secondary = TookLightColors.accentDark,
+    onSecondary = TookLightColors.white,
+    secondaryContainer = TookLightColors.bgAccent,
+    onSecondaryContainer = TookLightColors.accentDark,
+    tertiary = TookLightColors.textSec,
+    onTertiary = TookLightColors.white,
+    tertiaryContainer = TookLightColors.bgMuted,
+    onTertiaryContainer = TookLightColors.text,
+    background = TookLightColors.bg,
+    onBackground = TookLightColors.text,
+    surface = TookLightColors.bg,
+    onSurface = TookLightColors.text,
+    surfaceVariant = TookLightColors.bgMuted,
+    onSurfaceVariant = TookLightColors.textSec,
+    surfaceContainer = TookLightColors.bgCard,
+    surfaceContainerHigh = TookLightColors.bgCard,
+    outline = TookLightColors.border,
+    error = TookLightColors.danger,
+    errorContainer = TookLightColors.dangerBg,
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Coral80,
-    primaryContainer = Coral40,
-    secondary = Indigo80,
-    secondaryContainer = Indigo40,
-    tertiary = Orange80,
-    tertiaryContainer = Orange40,
-    background = NeutralGray10,
-    surface = NeutralGray10,
-    onPrimary = NeutralGray10,
-    onSecondary = NeutralGray10,
-    onBackground = NeutralGray90,
-    onSurface = NeutralGray90,
+    primary = TookDarkColors.accent,
+    onPrimary = TookDarkColors.black,
+    primaryContainer = TookDarkColors.accentLight,
+    onPrimaryContainer = TookDarkColors.accentDark,
+    secondary = TookDarkColors.accentDark,
+    onSecondary = TookDarkColors.black,
+    secondaryContainer = TookDarkColors.bgAccent,
+    onSecondaryContainer = TookDarkColors.accentDark,
+    tertiary = TookDarkColors.textSec,
+    onTertiary = TookDarkColors.black,
+    tertiaryContainer = TookDarkColors.bgMuted,
+    onTertiaryContainer = TookDarkColors.text,
+    background = TookDarkColors.bg,
+    onBackground = TookDarkColors.text,
+    surface = TookDarkColors.bg,
+    onSurface = TookDarkColors.text,
+    surfaceVariant = TookDarkColors.bgMuted,
+    onSurfaceVariant = TookDarkColors.textSec,
+    surfaceContainer = TookDarkColors.bgCard,
+    surfaceContainerHigh = TookDarkColors.bgCard,
+    outline = TookDarkColors.border,
+    error = TookDarkColors.danger,
+    errorContainer = TookDarkColors.dangerBg,
 )
+
+val LocalTookColors = staticCompositionLocalOf { TookLightColors }
 
 @Composable
 fun TookTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColors
-        else -> LightColors
-    }
+    val colorScheme = if (darkTheme) DarkColors else LightColors
+    val tookColors = if (darkTheme) TookDarkColors else TookLightColors
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = TookTypography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalTookColors provides tookColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = TookTypography,
+            shapes = TookShapes,
+            content = content,
+        )
+    }
 }

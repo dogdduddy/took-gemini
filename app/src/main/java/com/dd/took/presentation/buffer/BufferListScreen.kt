@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.presentation.buffer.components.BufferTaskCard
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
+import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 
 @Composable
@@ -39,6 +40,7 @@ fun BufferListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val colors = LocalTookColors.current
 
     // 삭제 → Snackbar + Undo
     LaunchedEffect(Unit) {
@@ -55,6 +57,7 @@ fun BufferListScreen(
     }
 
     Scaffold(
+        containerColor = colors.bg,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
@@ -62,8 +65,8 @@ fun BufferListScreen(
                 EmptyBufferView(modifier = Modifier.fillMaxSize())
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(uiState.tasks, key = { it.id }) { task ->
@@ -102,12 +105,12 @@ private fun EmptyBufferView(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "버퍼가 비었어요!",
+            text = "보관함이 비었어요!",
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "새로운 것을 캡처해보세요",
+            text = "잘 정리했어요",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

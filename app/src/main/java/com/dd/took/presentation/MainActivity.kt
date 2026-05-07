@@ -6,17 +6,22 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.repository.PremiumEntitlementRepository
+import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.domain.usecase.LogEventUseCase
 import com.dd.took.notification.NotificationHelper
 import com.dd.took.presentation.common.BottomNavBar
+import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.presentation.navigation.Screen
 import com.dd.took.presentation.navigation.TookNavGraph
@@ -34,6 +39,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var logEventUseCase: LogEventUseCase
     @Inject lateinit var sessionTracker: SessionTracker
     @Inject lateinit var premiumEntitlementRepository: PremiumEntitlementRepository
+    @Inject lateinit var taskRepository: TaskRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var navController: NavController? = null
@@ -60,6 +66,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             TookTheme {
                 val navController = rememberNavController().also { this.navController = it }
+                val colors = LocalTookColors.current
+                val bufferedTasks by taskRepository.getBufferedTasks().collectAsState(initial = emptyList())
 
                 // 앱이 새로 실행될 때(onCreate) 딥링크 처리
                 // navController가 준비된 후 첫 컴포지션에서 실행된다
@@ -69,9 +77,20 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    bottomBar = { BottomNavBar(navController) },
+                    containerColor = colors.bg,
+                    bottomBar = {
+                        BottomNavBar(
+                            navController = navController,
+                            bufferCount = bufferedTasks.size,
+                        )
+                    },
                 ) { innerPadding ->
-                    Surface(modifier = Modifier.padding(innerPadding)) {
+                    Surface(
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .statusBarsPadding(),
+                        color = colors.bg,
+                    ) {
                         TookNavGraph(
                             navController = navController,
                             startDestination = startDestination,

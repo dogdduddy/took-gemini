@@ -1,29 +1,66 @@
 package com.dd.took.presentation.common.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Primary — 따뜻한 산호빛
-val Coral40 = Color(0xFFE94057)
-val Coral80 = Color(0xFFFFB3BB)
-val Coral90 = Color(0xFFFFDADD)
+@Immutable
+data class TookColors(
+    val bg: Color,
+    val bgCard: Color,
+    val bgMuted: Color,
+    val bgAccent: Color,
+    val accent: Color,
+    val accentLight: Color,
+    val accentDark: Color,
+    val text: Color,
+    val textSec: Color,
+    val textMuted: Color,
+    val border: Color,
+    val danger: Color,
+    val dangerBg: Color,
+    val white: Color,
+    val black: Color,
+    val overlay: Color,
+)
 
-// Secondary — 차분한 인디고
-val Indigo40 = Color(0xFF5C6BC0)
-val Indigo80 = Color(0xFFBEC5F5)
-val Indigo90 = Color(0xFFE0E3FF)
+val TookLightColors = TookColors(
+    bg = Color(0xFFFAFAF7),
+    bgCard = Color(0xFFFFFFFF),
+    bgMuted = Color(0xFFF3F2EE),
+    bgAccent = Color(0xFFE8F5F0),
+    accent = Color(0xFF2B9E8A),
+    accentLight = Color(0xFFD4F0E9),
+    accentDark = Color(0xFF1D7A6A),
+    text = Color(0xFF1A1A1A),
+    textSec = Color(0xFF6B6B6B),
+    textMuted = Color(0xFFA0A0A0),
+    border = Color(0xFFE8E7E3),
+    danger = Color(0xFFE05454),
+    dangerBg = Color(0xFFFFF0F0),
+    white = Color(0xFFFFFFFF),
+    black = Color(0xFF1A1A1A),
+    overlay = Color(0x66000000),
+)
 
-// Tertiary — 따뜻한 오렌지
-val Orange40 = Color(0xFFF57C00)
-val Orange80 = Color(0xFFFFCC80)
-val Orange90 = Color(0xFFFFE0B2)
+val TookDarkColors = TookColors(
+    bg = Color(0xFF121212),
+    bgCard = Color(0xFF1E1E1E),
+    bgMuted = Color(0xFF2A2A2A),
+    bgAccent = Color(0xFF1A2E28),
+    accent = Color(0xFF4ECBB0),
+    accentLight = Color(0xFF1A3A30),
+    accentDark = Color(0xFF7EDDC6),
+    text = Color(0xFFE8E8E8),
+    textSec = Color(0xFFA0A0A0),
+    textMuted = Color(0xFF666666),
+    border = Color(0xFF333333),
+    danger = Color(0xFFF06868),
+    dangerBg = Color(0xFF2A1616),
+    white = Color(0xFFE8E8E8),
+    black = Color(0xFF0A0A0A),
+    overlay = Color(0x99000000),
+)
 
-// Neutral
-val NeutralGray10 = Color(0xFF1A1C1E)
-val NeutralGray90 = Color(0xFFE2E2E5)
-val NeutralGray95 = Color(0xFFF1F0F4)
-val NeutralGray99 = Color(0xFFFCFCFF)
-
-// Task status colors
-val StatusBuffered = Color(0xFF78909C)
-val StatusScheduled = Color(0xFF5C6BC0)
-val StatusCompleted = Color(0xFF66BB6A)
+val StatusBuffered = Color(0xFFA0A0A0)
+val StatusScheduled = TookLightColors.accent
+val StatusCompleted = Color(0xFF2B9E8A)
