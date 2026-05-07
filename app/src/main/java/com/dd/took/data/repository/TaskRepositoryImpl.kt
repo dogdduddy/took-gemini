@@ -84,6 +84,32 @@ class TaskRepositoryImpl @Inject constructor(
         return taskId
     }
 
+    override suspend fun saveCompletedScheduled(
+        rawInput: String,
+        parsedTitle: String,
+        scheduledAt: Long,
+        parserType: ParserType,
+        recurrenceRule: RecurrenceRule?,
+        recurrenceGroupId: String?,
+    ): Long {
+        val taskId = taskDao.insert(
+            TaskEntity(
+                rawInput = rawInput,
+                parsedTitle = parsedTitle,
+                scheduledAt = scheduledAt,
+                parserType = parserType,
+                status = TaskStatus.COMPLETED,
+                completedAt = System.currentTimeMillis(),
+                calendarSyncStatus = CalendarSyncStatus.DISABLED,
+                recurrenceRule = recurrenceRule,
+                recurrenceGroupId = recurrenceGroupId,
+            )
+        )
+
+        WidgetUpdater.update(context)
+        return taskId
+    }
+
     override fun getBufferedTasks(): Flow<List<Task>> =
         taskDao.getBufferedTasks().map { list -> list.map { it.toDomain() } }
 

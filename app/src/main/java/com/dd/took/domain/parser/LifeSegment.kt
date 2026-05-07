@@ -27,7 +27,7 @@ enum class LifeSegment(
     ),
     WORK_START(
         displayName = "출근",
-        triggerPatterns = listOf("회사 도착하면", "회사 가서", "출근하면", "출근하고", "출근해서", "출근"),
+        triggerPatterns = listOf("회사 도착하면", "회사 가서", "출근하면", "출근하고", "출근해서", "출근 때", "출근때", "출근"),
         isPremium = false,
         activeDays = WEEKDAYS,
     ),

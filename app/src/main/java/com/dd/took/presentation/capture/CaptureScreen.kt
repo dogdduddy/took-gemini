@@ -124,8 +124,9 @@ fun CaptureScreen(
             val listState = rememberLazyListState()
             LazyColumn(
                 state = listState,
-                reverseLayout = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(uiState.recentTasks, key = { it.id }) { task ->
@@ -277,6 +278,7 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
         colors = CardDefaults.cardColors(
             containerColor = when (feedback) {
                 is CaptureFeedback.Scheduled -> MaterialTheme.colorScheme.secondaryContainer
+                is CaptureFeedback.CompletedScheduled -> MaterialTheme.colorScheme.tertiaryContainer
                 is CaptureFeedback.Buffered -> MaterialTheme.colorScheme.tertiaryContainer
                 is CaptureFeedback.ScheduledRecurring -> MaterialTheme.colorScheme.secondaryContainer
                 is CaptureFeedback.ScheduledWithPremiumHint -> MaterialTheme.colorScheme.secondaryContainer
@@ -290,6 +292,8 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
             text = when (feedback) {
                 is CaptureFeedback.Scheduled ->
                     "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}"
+                is CaptureFeedback.CompletedScheduled ->
+                    "✅ ${feedback.title} — ${RelativeDateFormatter.formatWithSuffix(feedback.scheduledAt, "완료 처리됨")}"
                 is CaptureFeedback.Buffered ->
                     "📋 ${feedback.title} — 버퍼에 저장"
                 is CaptureFeedback.ScheduledRecurring ->
@@ -315,8 +319,12 @@ private fun RecentTaskItem(
     onEdit: () -> Unit = {},
 ) {
     val colors = LocalTookColors.current
-    val timeLabel = task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 등록됨" }
-        ?: "보관함에 저장됨"
+    val timeLabel = when (task.status) {
+        TaskStatus.COMPLETED -> task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 완료 처리됨" }
+            ?: "완료됨"
+        else -> task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 등록됨" }
+            ?: "보관함에 저장됨"
+    }
     val snoozeLabel = if (task.snoozeUntil != null) " · 오늘 ${task.snoozeUntil.toDisplayTime()} 재알림 예정" else ""
     val nagLabel = if (task.nagCount > 0) " · ${task.nagCount}회 미룸" else ""
     val subtitle = buildString {

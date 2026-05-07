@@ -14,6 +14,12 @@ class TimeParserTest {
         parser = TimeParser()
     }
 
+    private fun fixedNow(): Calendar =
+        Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 7, 15, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
     // ── 스케줄됨 (Scheduled) ──────────────────────────────────────────────
 
     @Test
@@ -155,6 +161,34 @@ class TimeParserTest {
         val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
         assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(10)
         assertThat(cal.get(Calendar.MINUTE)).isEqualTo(30)
+    }
+
+    @Test
+    fun `오늘 15시 기준 오전 9시 약은 오늘 9시로 파싱`() {
+        val fixedParser = TimeParser(::fixedNow)
+        val result = fixedParser.parse("오전 9시 약") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(cal.get(Calendar.YEAR)).isEqualTo(2026)
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(Calendar.MAY)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(7)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(9)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
+        assertThat(result.title).isEqualTo("약")
+    }
+
+    @Test
+    fun `오늘 15시 기준 내일 오전 9시 약은 내일 9시로 파싱`() {
+        val fixedParser = TimeParser(::fixedNow)
+        val result = fixedParser.parse("내일 오전 9시 약") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(cal.get(Calendar.YEAR)).isEqualTo(2026)
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(Calendar.MAY)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(8)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(9)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
+        assertThat(result.title).isEqualTo("약")
     }
 
     @Test

@@ -9,6 +9,11 @@ import javax.inject.Singleton
 
 @Singleton
 class TimeParser @Inject constructor() {
+    private var nowProvider: () -> Calendar = { Calendar.getInstance() }
+
+    internal constructor(nowProvider: () -> Calendar) : this() {
+        this.nowProvider = nowProvider
+    }
 
     companion object {
         private val TIME_KEYWORD_HOUR = mapOf(
@@ -142,7 +147,7 @@ class TimeParser @Inject constructor() {
         val trimmed = input.trim()
         if (trimmed.isBlank()) return TimeParseResult.Buffered(trimmed)
 
-        val now = Calendar.getInstance()
+        val now = nowProvider()
 
         // 0단계: 반복 키워드 감지
         val recurrenceResult = detectRecurrence(trimmed)
@@ -165,7 +170,7 @@ class TimeParser @Inject constructor() {
                         val rawTitle = extractTitle(
                             textToParse,
                             dateExtraction?.second,
-                            findTimeMatchInInput(textToParse, timeExtraction.first, timeExtraction.second),
+                            findTimeMatchInInput(textToParse, timeExtraction.hour, timeExtraction.minute),
                         )
                         val finalTitle = segmentResolver.stripTrigger(rawTitle)
                         return TimeParseResult.Scheduled(
@@ -221,8 +226,8 @@ class TimeParser @Inject constructor() {
 
         if (dateExtraction != null || timeExtraction != null) {
             val resultCal = buildResultCal(now, dateExtraction, timeExtraction)
-            val title = extractTitle(textToParse, dateExtraction?.second, timeExtraction?.let { (h, m) ->
-                findTimeMatchInInput(textToParse, h, m)
+            val title = extractTitle(textToParse, dateExtraction?.second, timeExtraction?.let {
+                findTimeMatchInInput(textToParse, it.hour, it.minute)
             })
             return TimeParseResult.Scheduled(
                 title = title.ifBlank { trimmed },
@@ -287,9 +292,9 @@ class TimeParser @Inject constructor() {
     private fun buildResultCal(
         now: Calendar,
         dateExtraction: Pair<Calendar, String>?,
-        timeExtraction: Pair<Int, Int>?,
+        timeExtraction: TimeExtraction?,
     ): Calendar {
-        val resultCal = Calendar.getInstance()
+        val resultCal = timeExtraction?.relativeDate?.clone() as? Calendar ?: now.clone() as Calendar
         val hasDate = dateExtraction != null
         val hasTime = timeExtraction != null
 
@@ -301,7 +306,8 @@ class TimeParser @Inject constructor() {
         }
 
         if (hasTime) {
-            val (hour, minute) = timeExtraction!!
+            val hour = timeExtraction!!.hour
+            val minute = timeExtraction.minute
             resultCal.set(Calendar.HOUR_OF_DAY, hour)
             resultCal.set(Calendar.MINUTE, minute)
             resultCal.set(Calendar.SECOND, 0)
@@ -311,10 +317,6 @@ class TimeParser @Inject constructor() {
             resultCal.set(Calendar.MINUTE, DEFAULT_MINUTE)
             resultCal.set(Calendar.SECOND, 0)
             resultCal.set(Calendar.MILLISECOND, 0)
-        }
-
-        if (!hasDate && hasTime && resultCal.timeInMillis <= now.timeInMillis) {
-            resultCal.add(Calendar.DAY_OF_MONTH, 1)
         }
 
         return resultCal
@@ -327,7 +329,7 @@ class TimeParser @Inject constructor() {
         absoluteMonthDay.find(input)?.let { m ->
             val month = m.groupValues[1].toInt() - 1
             val day = m.groupValues[2].toInt()
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             cal.set(Calendar.MONTH, month)
             cal.set(Calendar.DAY_OF_MONTH, day)
             if (cal.before(now)) cal.add(Calendar.YEAR, 1)
@@ -338,7 +340,7 @@ class TimeParser @Inject constructor() {
         slashDate.find(input)?.let { m ->
             val month = m.groupValues[1].toInt() - 1
             val day = m.groupValues[2].toInt()
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             cal.set(Calendar.MONTH, month)
             cal.set(Calendar.DAY_OF_MONTH, day)
             if (cal.before(now)) cal.add(Calendar.YEAR, 1)
@@ -348,7 +350,7 @@ class TimeParser @Inject constructor() {
         // Priority 2: 상대 날짜
         val relativeDatePattern = Regex("""(글피|모레|내일|오늘)""")
         relativeDatePattern.find(input)?.let { m ->
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             when (m.value) {
                 "오늘" -> { /* 오늘 그대로 */ }
                 "내일" -> cal.add(Calendar.DAY_OF_MONTH, 1)
@@ -366,7 +368,7 @@ class TimeParser @Inject constructor() {
             val day = m.groupValues[2].toInt()
             if (day !in 1..31) return@let
 
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             when {
                 prefix.contains("다음") -> {
                     cal.add(Calendar.MONTH, 1)
@@ -390,7 +392,7 @@ class TimeParser @Inject constructor() {
             val dayKor = m.groupValues[2]
             val targetDow = DAY_OF_WEEK_MAP[dayKor] ?: return@let
 
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             val todayDow = cal.get(Calendar.DAY_OF_WEEK)
 
             var daysToAdd = (targetDow - todayDow + 7) % 7
@@ -414,7 +416,7 @@ class TimeParser @Inject constructor() {
         // Priority 4: "다음 주" / "이번 주" 단독 (요일 없음)
         val nextWeekPattern = Regex("""다음\s*주""")
         nextWeekPattern.find(input)?.let { m ->
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             val todayDow = cal.get(Calendar.DAY_OF_WEEK)
             val daysToNextMonday = (Calendar.MONDAY - todayDow + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, if (daysToNextMonday == 0) 7 else daysToNextMonday + 7)
@@ -423,7 +425,7 @@ class TimeParser @Inject constructor() {
 
         val thisWeekPattern = Regex("""이번\s*주""")
         thisWeekPattern.find(input)?.let { m ->
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             val todayDow = cal.get(Calendar.DAY_OF_WEEK)
             val daysToFriday = (Calendar.FRIDAY - todayDow + 7) % 7
             cal.add(Calendar.DAY_OF_MONTH, if (daysToFriday == 0) 7 else daysToFriday)
@@ -433,18 +435,18 @@ class TimeParser @Inject constructor() {
         return null
     }
 
-    /** 시간 표현 추출. Pair<hour, minute> */
-    private fun extractTime(input: String): Pair<Int, Int>? {
+    /** 시간 표현 추출 */
+    private fun extractTime(input: String): TimeExtraction? {
         val relativeTimePattern = Regex("""(\d+)\s*(분|시간)\s*(?:뒤|후)""")
         relativeTimePattern.find(input)?.let { m ->
             val amount = m.groupValues[1].toInt()
             val unit = m.groupValues[2]
-            val cal = Calendar.getInstance()
+            val cal = nowProvider()
             when (unit) {
                 "분" -> cal.add(Calendar.MINUTE, amount)
                 "시간" -> cal.add(Calendar.HOUR_OF_DAY, amount)
             }
-            return Pair(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+            return TimeExtraction(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal)
         }
 
         val contextHourPattern = Regex("""(새벽|아침|오전|점심|낮|오후|저녁|밤)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?""")
@@ -458,18 +460,24 @@ class TimeParser @Inject constructor() {
                 else -> 0
             }
             val adjustedHour = adjustHour(hour, context)
-            return Pair(adjustedHour, minute)
+            return TimeExtraction(adjustedHour, minute)
         }
 
         val contextOnlyPattern = Regex("""(새벽|아침|오전|점심|낮|오후|저녁|밤)에?\s""")
         contextOnlyPattern.find(input)?.let { m ->
             val context = m.groupValues[1]
             val hour = TIME_KEYWORD_HOUR[context] ?: return@let
-            return Pair(hour, 0)
+            return TimeExtraction(hour, 0)
         }
 
         return null
     }
+
+    private data class TimeExtraction(
+        val hour: Int,
+        val minute: Int,
+        val relativeDate: Calendar? = null,
+    )
 
     private fun adjustHour(hour: Int, context: String): Int {
         return when {

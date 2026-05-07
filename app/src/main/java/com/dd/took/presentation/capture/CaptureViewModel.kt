@@ -28,7 +28,7 @@ class CaptureViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            taskRepository.getRecentCaptured(10).collect { tasks ->
+            taskRepository.getRecentCaptured().collect { tasks ->
                 _uiState.update { it.copy(recentTasks = tasks) }
             }
         }
@@ -67,6 +67,8 @@ class CaptureViewModel @Inject constructor(
                     feedback = when (result) {
                         is CaptureResult.Scheduled ->
                             CaptureFeedback.Scheduled(result.title, result.scheduledAt)
+                        is CaptureResult.CompletedScheduled ->
+                            CaptureFeedback.CompletedScheduled(result.title, result.scheduledAt)
                         is CaptureResult.Buffered ->
                             CaptureFeedback.Buffered(result.title)
                         is CaptureResult.ScheduledRecurring ->

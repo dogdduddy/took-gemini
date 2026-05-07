@@ -23,6 +23,12 @@ class LifeSegmentResolverTest {
         bedtimeMinute = 30,
     )
 
+    private fun fixedNow(): Calendar =
+        Calendar.getInstance().apply {
+            set(2026, Calendar.MAY, 7, 15, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
     private fun resolvedHour(scheduledAt: Long): Int =
         Calendar.getInstance().apply { timeInMillis = scheduledAt }.get(Calendar.HOUR_OF_DAY)
 
@@ -41,6 +47,44 @@ class LifeSegmentResolverTest {
         assertThat(result.segment).isEqualTo(LifeSegment.WORK_START)
         assertThat(resolvedHour(result.scheduledAt)).isEqualTo(9)
         assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(0)
+    }
+
+    @Test
+    fun `오늘 15시 기준 출근때 뚜띠 목욕은 오늘 9시 제목 뚜띠 목욕으로 파싱`() {
+        val resolver = LifeSegmentResolver(
+            LifeSchedule(isConfigured = false),
+            isPremium = false,
+            nowProvider = ::fixedNow,
+        )
+        val result = resolver.resolve("출근때 뚜띠 목욕")
+        val cal = Calendar.getInstance().apply { timeInMillis = result!!.scheduledAt }
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("뚜띠 목욕")
+        assertThat(result.segment).isEqualTo(LifeSegment.WORK_START)
+        assertThat(cal.get(Calendar.YEAR)).isEqualTo(2026)
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(Calendar.MAY)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(7)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(9)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
+    }
+
+    @Test
+    fun `오늘 15시 기준 TimeParser 출근때 뚜띠 목욕은 오늘 9시로 파싱`() {
+        val resolver = LifeSegmentResolver(
+            LifeSchedule(isConfigured = false),
+            isPremium = false,
+            nowProvider = ::fixedNow,
+        )
+        val result = TimeParser(::fixedNow).parse("출근때 뚜띠 목욕", resolver) as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(result.title).isEqualTo("뚜띠 목욕")
+        assertThat(cal.get(Calendar.YEAR)).isEqualTo(2026)
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(Calendar.MAY)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(7)
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(9)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
     }
 
     @Test

@@ -18,6 +18,7 @@ data class CaptureUiState(
 
 sealed class CaptureFeedback {
     data class Scheduled(val title: String, val scheduledAt: Long) : CaptureFeedback()
+    data class CompletedScheduled(val title: String, val scheduledAt: Long) : CaptureFeedback()
     data class Buffered(val title: String) : CaptureFeedback()
     data class ScheduledRecurring(
         val title: String,

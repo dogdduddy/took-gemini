@@ -5,9 +5,10 @@ import java.util.Calendar
 class LifeSegmentResolver(
     private val schedule: LifeSchedule,
     private val isPremium: Boolean = false,
+    private val nowProvider: () -> Calendar = { Calendar.getInstance() },
 ) {
     fun resolve(input: String): SegmentMatch? {
-        val today = Calendar.getInstance()
+        val today = nowProvider()
         val dayOfWeek = today.get(Calendar.DAY_OF_WEEK)
 
         for (segment in LifeSegment.entries) {
@@ -42,17 +43,6 @@ class LifeSegmentResolver(
                 cal.set(Calendar.MINUTE, finalMinute)
                 cal.set(Calendar.SECOND, 0)
                 cal.set(Calendar.MILLISECOND, 0)
-
-                if (cal.timeInMillis <= System.currentTimeMillis()) {
-                    if (segment.activeDays.isNotEmpty()) {
-                        val nextDay = findNextActiveDay(today, segment.activeDays)
-                        cal.set(Calendar.YEAR, nextDay.get(Calendar.YEAR))
-                        cal.set(Calendar.MONTH, nextDay.get(Calendar.MONTH))
-                        cal.set(Calendar.DAY_OF_MONTH, nextDay.get(Calendar.DAY_OF_MONTH))
-                    } else {
-                        cal.add(Calendar.DAY_OF_MONTH, 1)
-                    }
-                }
 
                 var title = extractTitle(input, pattern, index)
                 if (offset != null) {

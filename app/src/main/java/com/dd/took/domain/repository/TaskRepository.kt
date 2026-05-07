@@ -15,12 +15,20 @@ interface TaskRepository {
         recurrenceRule: RecurrenceRule? = null,
         recurrenceGroupId: String? = null,
     ): Long
+    suspend fun saveCompletedScheduled(
+        rawInput: String,
+        parsedTitle: String,
+        scheduledAt: Long,
+        parserType: ParserType,
+        recurrenceRule: RecurrenceRule? = null,
+        recurrenceGroupId: String? = null,
+    ): Long
 
     fun getBufferedTasks(): Flow<List<Task>>
     fun getScheduledTasks(): Flow<List<Task>>
 
-    /** 오늘 생성된 태스크 (삭제 제외), 최신순 */
-    fun getRecentCaptured(limit: Int = 10): Flow<List<Task>>
+    /** 오늘 표시 대상 태스크 (삭제 제외), 시간순 */
+    fun getRecentCaptured(limit: Int = Int.MAX_VALUE): Flow<List<Task>>
 
     suspend fun getById(id: Long): Task?
     suspend fun getActiveScheduledTasks(): List<Task>

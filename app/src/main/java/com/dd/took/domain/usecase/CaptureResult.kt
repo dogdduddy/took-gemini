@@ -5,6 +5,8 @@ sealed class CaptureResult {
 
     data class Scheduled(val id: Long, val title: String, val scheduledAt: Long) : CaptureResult()
 
+    data class CompletedScheduled(val id: Long, val title: String, val scheduledAt: Long) : CaptureResult()
+
     data class Buffered(val id: Long, val title: String) : CaptureResult()
 
     /** 반복 태스크로 등록됨 (프리미엄) */

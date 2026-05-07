@@ -66,17 +66,31 @@ class CaptureTaskUseCase @Inject constructor(
 
         val result: CaptureResult = when (val pr = parseResult) {
             is TimeParseResult.Scheduled -> {
+                val isPast = pr.scheduledAt <= System.currentTimeMillis()
                 val recurrenceGroupId = if (effectiveRule != null) UUID.randomUUID().toString() else null
-                val id = taskRepository.saveScheduled(
-                    rawInput = trimmed,
-                    parsedTitle = pr.title,
-                    scheduledAt = pr.scheduledAt,
-                    parserType = parserUsed,
-                    recurrenceRule = effectiveRule,
-                    recurrenceGroupId = recurrenceGroupId,
-                )
+                val id = if (isPast) {
+                    taskRepository.saveCompletedScheduled(
+                        rawInput = trimmed,
+                        parsedTitle = pr.title,
+                        scheduledAt = pr.scheduledAt,
+                        parserType = parserUsed,
+                        recurrenceRule = effectiveRule,
+                        recurrenceGroupId = recurrenceGroupId,
+                    )
+                } else {
+                    taskRepository.saveScheduled(
+                        rawInput = trimmed,
+                        parsedTitle = pr.title,
+                        scheduledAt = pr.scheduledAt,
+                        parserType = parserUsed,
+                        recurrenceRule = effectiveRule,
+                        recurrenceGroupId = recurrenceGroupId,
+                    )
+                }
 
                 when {
+                    isPast ->
+                        CaptureResult.CompletedScheduled(id, pr.title, pr.scheduledAt)
                     detectedRule != null && effectiveRule == null ->
                         CaptureResult.ScheduledWithPremiumHint(
                             id = id,
@@ -132,6 +146,7 @@ class CaptureTaskUseCase @Inject constructor(
                 rawInput = trimmed,
                 parsedTitle = when (result) {
                     is CaptureResult.Scheduled -> result.title
+                    is CaptureResult.CompletedScheduled -> result.title
                     is CaptureResult.Buffered -> result.title
                     is CaptureResult.ScheduledRecurring -> result.title
                     is CaptureResult.ScheduledWithPremiumHint -> result.title
@@ -140,6 +155,7 @@ class CaptureTaskUseCase @Inject constructor(
                     is CaptureResult.Empty -> ""
                 },
                 hadTimeInfo = result is CaptureResult.Scheduled
+                    || result is CaptureResult.CompletedScheduled
                     || result is CaptureResult.ScheduledRecurring
                     || result is CaptureResult.ScheduledWithPremiumHint,
                 parserUsed = parserUsed,

@@ -22,14 +22,25 @@ interface TaskDao {
         SELECT * FROM tasks
         WHERE status != 'DELETED'
           AND (
-              created_at >= :todayStart
-              OR (status = 'SCHEDULED' AND scheduled_at >= :todayStart AND scheduled_at < :tomorrowStart)
+              (scheduled_at IS NOT NULL AND scheduled_at >= :todayStart AND scheduled_at < :tomorrowStart)
+              OR (scheduled_at IS NULL AND created_at >= :todayStart AND created_at < :tomorrowStart)
           )
         ORDER BY
             CASE
-                WHEN status = 'SCHEDULED' THEN scheduled_at
+                WHEN status = 'COMPLETED' THEN 0
+                ELSE 1
+            END ASC,
+            CASE
+                WHEN status = 'COMPLETED' THEN COALESCE(completed_at, created_at)
+            END DESC,
+            CASE
+                WHEN scheduled_at IS NOT NULL THEN 0
+                ELSE 1
+            END ASC,
+            CASE
+                WHEN scheduled_at IS NOT NULL THEN scheduled_at
                 ELSE created_at
-            END DESC
+            END ASC
         LIMIT :limit
     """)
     fun getRecentTasks(limit: Int, todayStart: Long, tomorrowStart: Long): Flow<List<TaskEntity>>
