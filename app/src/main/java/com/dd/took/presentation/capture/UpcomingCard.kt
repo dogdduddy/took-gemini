@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -145,7 +146,9 @@ private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
                 text = timeStr,
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.accentDark,
-                modifier = Modifier.width(36.dp),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.widthIn(min = 44.dp),
             )
             Spacer(Modifier.width(8.dp))
         }
