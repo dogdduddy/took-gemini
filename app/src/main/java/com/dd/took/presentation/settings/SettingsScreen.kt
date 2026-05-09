@@ -44,6 +44,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -99,11 +101,25 @@ fun SettingsScreen(
         hasCalendarReadPermission = granted
     }
 
-    val hasNotificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(
-            context, Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
-    } else true
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+            } else true
+        )
+    }
+
+    // 빠른 캡처 토글 ON 시 알림 권한이 없으면 권한 요청 → 허용 시 자동 ON
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotificationPermission = granted
+        if (granted) {
+            viewModel.setQuickCaptureEnabled(true, context)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -119,12 +135,43 @@ fun SettingsScreen(
                 last = true,
                 onClick = if (!hasNotificationPermission) {
                     {
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).also {
-                            it.data = Uri.fromParts("package", context.packageName, null)
-                            context.startActivity(it)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).also {
+                                it.data = Uri.fromParts("package", context.packageName, null)
+                                context.startActivity(it)
+                            }
                         }
                     }
                 } else null,
+            )
+        }
+
+        SettingsSection("빠른 캡처") {
+            SettingsToggleRow(
+                label = "알림에서 바로 입력",
+                description = if (!hasNotificationPermission) {
+                    "알림 권한이 필요해요"
+                } else {
+                    "상단바에서 바로 일정을 입력할 수 있어요"
+                },
+                checked = uiState.settings.quickCaptureEnabled,
+                last = true,
+                onCheckedChange = { enabled ->
+                    if (enabled && !hasNotificationPermission) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).also {
+                                it.data = Uri.fromParts("package", context.packageName, null)
+                                context.startActivity(it)
+                            }
+                        }
+                    } else {
+                        viewModel.setQuickCaptureEnabled(enabled, context)
+                    }
+                },
             )
         }
 
@@ -622,6 +669,52 @@ private fun SettingsRow(
                     )
                 }
             }
+        }
+        if (!last) {
+            HorizontalDivider(color = colors.border)
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    last: Boolean = false,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val colors = LocalTookColors.current
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.text,
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    uncheckedThumbColor = colors.textMuted,
+                    uncheckedTrackColor = colors.bgMuted,
+                    uncheckedBorderColor = colors.border,
+                ),
+            )
         }
         if (!last) {
             HorizontalDivider(color = colors.border)

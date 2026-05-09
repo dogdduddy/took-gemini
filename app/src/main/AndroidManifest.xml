@@ -68,6 +68,14 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notification.QuickCaptureReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notification.QuickCaptureRestoreReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".notification.BootReceiver"
             android:exported="true">
             <intent-filter>

@@ -13,6 +13,8 @@ import com.dd.took.data.remote.calendar.CalendarApiClient
 import com.dd.took.domain.parser.LifeSchedule
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.notification.NightReviewScheduler
+import com.dd.took.notification.NotificationHelper
+import com.dd.took.notification.QuickCaptureRestoreReceiver
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -210,6 +212,18 @@ class SettingsViewModel @Inject constructor(
                 bedtimeMinute = minute,
             )
             _uiState.update { it.copy(showBedtimePicker = false) }
+        }
+    }
+
+    fun setQuickCaptureEnabled(enabled: Boolean, context: Context) {
+        viewModelScope.launch {
+            userPreferences.setQuickCaptureEnabled(enabled)
+            if (enabled) {
+                NotificationHelper.showQuickCaptureNotification(context)
+            } else {
+                NotificationHelper.cancelQuickCaptureNotification(context)
+                QuickCaptureRestoreReceiver.cancelRestore(context)
+            }
         }
     }
 

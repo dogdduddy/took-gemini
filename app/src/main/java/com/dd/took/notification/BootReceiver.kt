@@ -52,6 +52,11 @@ class BootReceiver : BroadcastReceiver() {
                     settings.nightReviewHour,
                     settings.nightReviewMinute,
                 )
+
+                // 빠른 캡처 상주 알림 복원
+                if (settings.quickCaptureEnabled) {
+                    NotificationHelper.showQuickCaptureNotification(context)
+                }
             } finally {
                 pendingResult.finish()
             }

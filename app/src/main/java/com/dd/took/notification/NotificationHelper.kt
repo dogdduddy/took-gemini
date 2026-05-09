@@ -7,16 +7,21 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import com.dd.took.R
 import com.dd.took.presentation.MainActivity
 
 object NotificationHelper {
     const val CHANNEL_NAG = "nag_channel"
     const val CHANNEL_REVIEW = "night_review_channel"
+    const val CHANNEL_QUICK_CAPTURE = "quick_capture_channel"
 
     const val EXTRA_TASK_ID = "extra_task_id"
     const val EXTRA_NAG_COUNT = "extra_nag_count"
     const val EXTRA_SNOOZE_MINUTES = "extra_snooze_minutes"
+    const val KEY_QUICK_CAPTURE_TEXT = "key_quick_capture_text"
+
+    private const val NOTIFICATION_ID_QUICK_CAPTURE = 0xCAFE
 
     // PendingIntent request code offsets (per taskId)
     private const val RC_COMPLETE = 0
@@ -25,6 +30,8 @@ object NotificationHelper {
     private const val RC_BUFFER_MOVE = 3
     private const val RC_KEEP = 4
     private const val RC_RESCHEDULE = 5
+    private const val RC_QUICK_CAPTURE = 0xCAFE
+    private const val RC_QUICK_CAPTURE_DISMISSED = 0xCAFC
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -46,8 +53,18 @@ object NotificationHelper {
             description = "버퍼에 쌓인 태스크 확인 알림"
         }
 
+        val quickCaptureChannel = NotificationChannel(
+            CHANNEL_QUICK_CAPTURE,
+            "빠른 캡처",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "알림에서 바로 일정을 입력할 수 있어요"
+            setShowBadge(false)
+        }
+
         manager.createNotificationChannel(nagChannel)
         manager.createNotificationChannel(reviewChannel)
+        manager.createNotificationChannel(quickCaptureChannel)
     }
 
     fun showNagNotification(
@@ -233,5 +250,103 @@ object NotificationHelper {
 
     fun cancelNagNotification(context: Context, taskId: Long) {
         NotificationManagerCompat.from(context).cancel(taskId.toInt())
+    }
+
+    // ── 빠른 캡처 상주 알림 ──────────────────────────────────────────────
+
+    fun showQuickCaptureNotification(context: Context) {
+        val notification = buildQuickCaptureNotification(
+            context,
+            title = "took",
+            text = "탭하여 앱 열기 · 아래로 당겨서 바로 입력",
+        )
+        try {
+            NotificationManagerCompat.from(context)
+                .notify(NOTIFICATION_ID_QUICK_CAPTURE, notification)
+        } catch (_: SecurityException) {
+            // 알림 권한 없음
+        }
+    }
+
+    fun showQuickCaptureResult(context: Context, message: String) {
+        val notification = buildQuickCaptureNotification(
+            context,
+            title = message,
+            text = "아래로 당겨서 다시 입력",
+        )
+        try {
+            NotificationManagerCompat.from(context)
+                .notify(NOTIFICATION_ID_QUICK_CAPTURE, notification)
+        } catch (_: SecurityException) {
+            // 알림 권한 없음
+        }
+    }
+
+    private fun buildQuickCaptureNotification(
+        context: Context,
+        title: String,
+        text: String,
+    ): android.app.Notification {
+        val remoteInput = RemoteInput.Builder(KEY_QUICK_CAPTURE_TEXT)
+            .setLabel("일정을 입력하세요")
+            .build()
+
+        val replyIntent = Intent(context, QuickCaptureReceiver::class.java)
+        val replyPendingIntent = PendingIntent.getBroadcast(
+            context,
+            RC_QUICK_CAPTURE,
+            replyIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        )
+
+        val replyAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_launcher_foreground,
+            "일정 입력",
+            replyPendingIntent,
+        )
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedReplies(false)
+            .build()
+
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("start_screen", "capture")
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context,
+            RC_QUICK_CAPTURE + 1,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        // 사용자가 알림을 스와이프로 지웠을 때 5분 후 자동 복원
+        val dismissIntent = Intent(context, QuickCaptureRestoreReceiver::class.java).apply {
+            action = QuickCaptureRestoreReceiver.ACTION_DISMISSED
+        }
+        val dismissPendingIntent = PendingIntent.getBroadcast(
+            context,
+            RC_QUICK_CAPTURE_DISMISSED,
+            dismissIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        return NotificationCompat.Builder(context, CHANNEL_QUICK_CAPTURE)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(tapPendingIntent)
+            .setDeleteIntent(dismissPendingIntent)
+            .addAction(replyAction)
+            .setSilent(true)
+            .build()
+    }
+
+    fun cancelQuickCaptureNotification(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_QUICK_CAPTURE)
     }
 }

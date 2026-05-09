@@ -50,6 +50,14 @@ class TookApp : Application(), Configuration.Provider {
             )
         }
 
+        // 빠른 캡처 상주 알림 (설정에 따라)
+        scope.launch {
+            val settings = userPreferences.settings.first()
+            if (settings.quickCaptureEnabled) {
+                NotificationHelper.showQuickCaptureNotification(this@TookApp)
+            }
+        }
+
         // 로그 업로드 WorkManager 등록 (서버 준비 전까지 no-op)
         LogUploadWorker.schedule(this)
 

@@ -26,6 +26,7 @@ data class UserSettings(
     val isCalendarConnected: Boolean = false,
     val calendarAccountName: String? = null,
     val calendarAccountSub: String? = null,
+    val quickCaptureEnabled: Boolean = false,
 )
 
 data class PremiumPurchaseCache(
@@ -64,6 +65,7 @@ class UserPreferences @Inject constructor(
         private val PREMIUM_PURCHASE_TOKEN = stringPreferencesKey("premium_purchase_token")
         private val PREMIUM_PRODUCT_ID = stringPreferencesKey("premium_product_id")
         private val PREMIUM_LAST_CHECKED_AT = longPreferencesKey("premium_last_checked_at")
+        private val KEY_QUICK_CAPTURE_ENABLED = booleanPreferencesKey("quick_capture_enabled")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -74,6 +76,7 @@ class UserPreferences @Inject constructor(
             isCalendarConnected = prefs[KEY_CALENDAR_CONNECTED] ?: false,
             calendarAccountName = prefs[KEY_CALENDAR_ACCOUNT],
             calendarAccountSub = prefs[KEY_CALENDAR_ACCOUNT_SUB],
+            quickCaptureEnabled = prefs[KEY_QUICK_CAPTURE_ENABLED] ?: false,
         )
     }
 
@@ -119,6 +122,12 @@ class UserPreferences @Inject constructor(
             prefs.remove(PREMIUM_PURCHASE_TOKEN)
             prefs.remove(PREMIUM_PRODUCT_ID)
             prefs.remove(PREMIUM_LAST_CHECKED_AT)
+        }
+    }
+
+    suspend fun setQuickCaptureEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_QUICK_CAPTURE_ENABLED] = enabled
         }
     }
 
