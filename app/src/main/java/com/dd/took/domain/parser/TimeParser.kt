@@ -224,11 +224,65 @@ class TimeParser @Inject constructor() {
         val dateExtraction = extractDate(textToParse, now)
         val timeExtraction = extractTime(textToParse)
 
-        if (dateExtraction != null || timeExtraction != null) {
+        if (dateExtraction != null && timeExtraction != null) {
+            // 날짜 + 시간 둘 다 있음
             val resultCal = buildResultCal(now, dateExtraction, timeExtraction)
-            val title = extractTitle(textToParse, dateExtraction?.second, timeExtraction?.let {
-                findTimeMatchInInput(textToParse, it.hour, it.minute)
-            })
+            val title = extractTitle(textToParse, dateExtraction.second,
+                findTimeMatchInInput(textToParse, timeExtraction.hour, timeExtraction.minute))
+            return TimeParseResult.Scheduled(
+                title = title.ifBlank { trimmed },
+                scheduledAt = resultCal.timeInMillis,
+                recurrenceRule = recurrenceRule?.copy(
+                    hour = resultCal.get(Calendar.HOUR_OF_DAY),
+                    minute = resultCal.get(Calendar.MINUTE),
+                ),
+            )
+        }
+
+        if (dateExtraction != null && timeExtraction == null) {
+            // 날짜만 있고 시간 없음 → 생활구간으로 시간 추출 시도
+            if (segmentResolver != null) {
+                val segmentMatch = segmentResolver.resolve(textToParse)
+                if (segmentMatch != null) {
+                    val segCal = Calendar.getInstance().apply { timeInMillis = segmentMatch.scheduledAt }
+                    val combinedCal = dateExtraction.first.clone() as Calendar
+                    combinedCal.set(Calendar.HOUR_OF_DAY, segCal.get(Calendar.HOUR_OF_DAY))
+                    combinedCal.set(Calendar.MINUTE, segCal.get(Calendar.MINUTE))
+                    combinedCal.set(Calendar.SECOND, 0)
+                    combinedCal.set(Calendar.MILLISECOND, 0)
+
+                    var title = extractTitle(textToParse, dateExtraction.second, null)
+                    title = segmentResolver.stripTrigger(title)
+
+                    return TimeParseResult.Scheduled(
+                        title = title.ifBlank { trimmed },
+                        scheduledAt = combinedCal.timeInMillis,
+                        confidence = if (segmentMatch.isPremiumAccuracy) 0.95f else 0.8f,
+                        recurrenceRule = recurrenceRule?.copy(
+                            hour = combinedCal.get(Calendar.HOUR_OF_DAY),
+                            minute = combinedCal.get(Calendar.MINUTE),
+                        ),
+                    )
+                }
+            }
+            // 세그먼트 없으면 기본시간으로 반환
+            val resultCal = buildResultCal(now, dateExtraction, null)
+            val title = extractTitle(textToParse, dateExtraction.second, null)
+            return TimeParseResult.Scheduled(
+                title = title.ifBlank { trimmed },
+                scheduledAt = resultCal.timeInMillis,
+                recurrenceRule = recurrenceRule?.copy(
+                    hour = resultCal.get(Calendar.HOUR_OF_DAY),
+                    minute = resultCal.get(Calendar.MINUTE),
+                ),
+            )
+        }
+
+        if (timeExtraction != null) {
+            // 시간만 있고 날짜 없음
+            val resultCal = buildResultCal(now, null, timeExtraction)
+            val title = extractTitle(textToParse, null,
+                findTimeMatchInInput(textToParse, timeExtraction.hour, timeExtraction.minute))
             return TimeParseResult.Scheduled(
                 title = title.ifBlank { trimmed },
                 scheduledAt = resultCal.timeInMillis,

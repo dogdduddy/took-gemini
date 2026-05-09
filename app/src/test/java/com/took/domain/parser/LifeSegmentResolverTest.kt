@@ -408,4 +408,96 @@ class LifeSegmentResolverTest {
         val scheduled = result as TimeParseResult.Scheduled
         assertThat(scheduled.title).contains("세탁기 돌리기")
     }
+
+    // ── 날짜 + 생활구간 복합 표현 ──────────────────────────────────────────
+
+    @Test
+    fun `내일 출근전에 강아지 약 먹이기 - 내일 날짜 + 출근전 시간 결합`() {
+        val resolver = LifeSegmentResolver(
+            testSchedule(),
+            isPremium = true,
+            nowProvider = ::fixedNow,
+        )
+        val parser = TimeParser(::fixedNow)
+        val result = parser.parse("내일 출근전에 강아지 약 먹이기", resolver) as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(result.title).isEqualTo("강아지 약 먹이기")
+        assertThat(cal.get(Calendar.YEAR)).isEqualTo(2026)
+        assertThat(cal.get(Calendar.MONTH)).isEqualTo(Calendar.MAY)
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(8) // 내일
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(8)  // 출근(10시) - 통근(75분) = 8:45
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(45)
+    }
+
+    @Test
+    fun `모레 출근전 산책 - 모레 날짜 + 출근전 시간 결합`() {
+        val resolver = LifeSegmentResolver(
+            testSchedule(),
+            isPremium = true,
+            nowProvider = ::fixedNow,
+        )
+        val parser = TimeParser(::fixedNow)
+        val result = parser.parse("모레 출근전 산책", resolver) as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(result.title).isEqualTo("산책")
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(9) // 모레
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(8)
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(45)
+    }
+
+    @Test
+    fun `내일 출근 메일 확인 - 내일 날짜 + 출근 시간 결합`() {
+        val resolver = LifeSegmentResolver(
+            testSchedule(),
+            isPremium = false,
+            nowProvider = ::fixedNow,
+        )
+        val parser = TimeParser(::fixedNow)
+        val result = parser.parse("내일 출근 메일 확인", resolver) as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(result.title).isEqualTo("메일 확인")
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(8) // 내일
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(10) // WORK_START
+        assertThat(cal.get(Calendar.MINUTE)).isEqualTo(0)
+    }
+
+    @Test
+    fun `리그레션 - 내일 치과는 기본시간 10시`() {
+        val parser = TimeParser(::fixedNow)
+        val result = parser.parse("내일 치과") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(result.title).isEqualTo("치과")
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(8) // 내일
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(10) // 기본시간
+    }
+
+    @Test
+    fun `리그레션 - 모레 점심 약속은 extractTime이 점심 인식`() {
+        val parser = TimeParser(::fixedNow)
+        val result = parser.parse("모레 점심 약속") as TimeParseResult.Scheduled
+        val cal = Calendar.getInstance().apply { timeInMillis = result.scheduledAt }
+
+        assertThat(cal.get(Calendar.DAY_OF_MONTH)).isEqualTo(9) // 모레
+        assertThat(cal.get(Calendar.HOUR_OF_DAY)).isEqualTo(12) // 점심
+    }
+
+    @Test
+    fun `출근전에 강아지 약 - 날짜 없이 세그먼트만`() {
+        val resolver = LifeSegmentResolver(
+            testSchedule(),
+            isPremium = true,
+            nowProvider = ::fixedNow,
+        )
+        val result = resolver.resolve("출근전에 강아지 약")
+
+        assertThat(result).isNotNull()
+        assertThat(result!!.title).isEqualTo("강아지 약")
+        assertThat(result.segment).isEqualTo(LifeSegment.COMMUTE_TO_WORK)
+        assertThat(resolvedHour(result.scheduledAt)).isEqualTo(8)
+        assertThat(resolvedMinute(result.scheduledAt)).isEqualTo(45)
+    }
 }

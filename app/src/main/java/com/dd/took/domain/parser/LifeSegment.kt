@@ -21,7 +21,7 @@ enum class LifeSegment(
     ),
     COMMUTE_TO_WORK(
         displayName = "출근길",
-        triggerPatterns = listOf("출근하는 길에", "출근하면서", "출근길에"),
+        triggerPatterns = listOf("출근하는 길에", "출근하면서", "출근길에", "출근 전에", "출근전에", "출근 전", "출근전"),
         isPremium = true,
         activeDays = WEEKDAYS,
     ),
