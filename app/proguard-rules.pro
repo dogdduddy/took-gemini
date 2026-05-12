@@ -25,3 +25,24 @@
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *
 -keepclassmembers @androidx.room.Entity class * { *; }
+
+# Google API Client (Calendar 등 모든 API 모델의 리플렉션 보호)
+ -keep class com.google.api.client.** { *; }
+ -keep interface com.google.api.client.** { *; }
+ -keep class com.google.api.services.** { *; }
+ -keep interface com.google.api.services.** { *; }
+ -keep class com.google.api.client.googleapis.** { *; }
+
+ # Google API Client는 @Key 어노테이션으로 JSON 매핑함
+ -keepclassmembers class * {
+     @com.google.api.client.util.Key <fields>;
+ }
+
+ # Jackson/Gson factory (런타임 로딩)
+ -keep class com.google.api.client.json.** { *; }
+
+ # 경고 무시 (Apache HttpClient 등 빌드에서 제외된 의존성)
+ -dontwarn com.google.api.client.**
+ -dontwarn com.google.api.services.**
+ -dontwarn org.apache.http.**
+ -dontwarn org.joda.time.**
