@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Repeat
@@ -135,6 +136,7 @@ fun CaptureScreen(
                         onTap = { viewModel.showSnoozeSheet(task.id) },
                         onReschedule = { viewModel.showRescheduleSheet(task.id) },
                         onEdit = { viewModel.startEditing(task) },
+                        onDelete = { viewModel.deleteTask(task.id) },
                     )
                 }
             }
@@ -317,6 +319,7 @@ private fun RecentTaskItem(
     onTap: () -> Unit = {},
     onReschedule: () -> Unit = {},
     onEdit: () -> Unit = {},
+    onDelete: () -> Unit = {},
 ) {
     val colors = LocalTookColors.current
     val timeLabel = when (task.status) {
@@ -334,7 +337,8 @@ private fun RecentTaskItem(
     }
 
     val canReschedule = task.status == TaskStatus.SCHEDULED || task.status == TaskStatus.BUFFERED
-    val canEdit = task.status != TaskStatus.DELETED
+    val canDelete = task.status == TaskStatus.COMPLETED
+    val canEdit = task.status != TaskStatus.DELETED && !canDelete
 
     Surface(
         color = colors.bgCard,
@@ -399,7 +403,7 @@ private fun RecentTaskItem(
                 )
             }
 
-            if (canReschedule || canEdit) {
+            if (canReschedule || canEdit || canDelete) {
                 Row {
                     if (canReschedule) {
                         IconButton(onClick = onReschedule, modifier = Modifier.size(32.dp)) {
@@ -408,6 +412,16 @@ private fun RecentTaskItem(
                                 contentDescription = "시간 설정",
                                 modifier = Modifier.size(18.dp),
                                 tint = colors.accent,
+                            )
+                        }
+                    }
+                    if (canDelete) {
+                        IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "삭제",
+                                modifier = Modifier.size(18.dp),
+                                tint = colors.danger,
                             )
                         }
                     }

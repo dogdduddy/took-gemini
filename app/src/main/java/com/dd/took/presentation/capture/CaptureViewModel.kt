@@ -8,6 +8,7 @@ import com.dd.took.domain.model.TaskStatus
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
+import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import javax.inject.Inject
 class CaptureViewModel @Inject constructor(
     private val captureTaskUseCase: CaptureTaskUseCase,
     private val taskRepository: TaskRepository,
+    private val deleteTaskUseCase: DeleteTaskUseCase,
     private val logEventUseCase: LogEventUseCase,
 ) : ViewModel() {
 
@@ -129,6 +131,12 @@ class CaptureViewModel @Inject constructor(
         dismissSnoozeSheet()
         viewModelScope.launch {
             taskRepository.complete(taskId)
+        }
+    }
+
+    fun deleteTask(taskId: Long) {
+        viewModelScope.launch {
+            deleteTaskUseCase(taskId)
         }
     }
 
