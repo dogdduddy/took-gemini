@@ -4,17 +4,17 @@ import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.ParserType
-import com.dd.took.domain.model.RecurrenceRule
-import com.dd.took.domain.model.RecurrenceType
-import com.dd.took.domain.parser.CalendarContextResolver
-import com.dd.took.domain.parser.LifeSegmentResolver
-import com.dd.took.domain.parser.TimeParseResult
-import com.dd.took.domain.parser.TimeParser
 import com.dd.took.domain.repository.LlmParserRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
-import java.util.Calendar
+import com.dd.tookparser.CalendarContextResolver
+import com.dd.tookparser.LifeSegmentResolver
+import com.dd.tookparser.RecurrenceRule
+import com.dd.tookparser.RecurrenceType
+import com.dd.tookparser.TimeParseResult
+import com.dd.tookparser.TimeParser
 import java.util.UUID
+import kotlinx.datetime.DayOfWeek
 import javax.inject.Inject
 
 class CaptureTaskUseCase @Inject constructor(
@@ -176,15 +176,15 @@ class CaptureTaskUseCase @Inject constructor(
         return when (rule.type) {
             RecurrenceType.DAILY -> "매일"
             RecurrenceType.WEEKLY -> {
-                val dayNames = rule.daysOfWeek.sorted().map { dow ->
+                val dayNames = rule.daysOfWeek.sortedBy { it.value }.map { dow ->
                     when (dow) {
-                        Calendar.SUNDAY -> "일"
-                        Calendar.MONDAY -> "월"
-                        Calendar.TUESDAY -> "화"
-                        Calendar.WEDNESDAY -> "수"
-                        Calendar.THURSDAY -> "목"
-                        Calendar.FRIDAY -> "금"
-                        Calendar.SATURDAY -> "토"
+                        DayOfWeek.MONDAY -> "월"
+                        DayOfWeek.TUESDAY -> "화"
+                        DayOfWeek.WEDNESDAY -> "수"
+                        DayOfWeek.THURSDAY -> "목"
+                        DayOfWeek.FRIDAY -> "금"
+                        DayOfWeek.SATURDAY -> "토"
+                        DayOfWeek.SUNDAY -> "일"
                         else -> ""
                     }
                 }

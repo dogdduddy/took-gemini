@@ -8,13 +8,14 @@ import com.dd.took.data.remote.calendar.CalendarApiClient
 import com.dd.took.di.ApplicationScope
 import com.dd.took.domain.model.CalendarSyncStatus
 import com.dd.took.domain.model.ParserType
-import com.dd.took.domain.model.RecurrenceRule
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.notification.NagScheduler
-import com.dd.took.util.RecurrenceCalculator
+import com.dd.tookparser.RecurrenceCalculator
+import com.dd.tookparser.RecurrenceRule
 import com.dd.took.widget.WidgetUpdater
+import kotlinx.datetime.Clock
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -172,7 +173,7 @@ class TaskRepositoryImpl @Inject constructor(
         if (task?.recurrenceRule != null) {
             val nextScheduledAt = RecurrenceCalculator.nextOccurrence(
                 task.recurrenceRule,
-                Calendar.getInstance(),
+                Clock.System.now(),
             )
             val nextId = taskDao.insert(
                 TaskEntity(

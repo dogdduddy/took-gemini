@@ -1,11 +1,15 @@
 package com.dd.took.data.local.converter
 
 import androidx.room.TypeConverter
-import com.squareup.moshi.Moshi
+import com.squareup.moshi.JsonAdapter
+import com.squareup.moshi.JsonReader
+import com.squareup.moshi.JsonWriter
 import com.dd.took.domain.model.CalendarSyncStatus
 import com.dd.took.domain.model.ParserType
-import com.dd.took.domain.model.RecurrenceRule
 import com.dd.took.domain.model.TaskStatus
+import com.dd.tookparser.RecurrenceRule
+import com.dd.tookparser.RecurrenceType
+import kotlinx.datetime.DayOfWeek
 
 class Converters {
 
@@ -44,7 +48,55 @@ class Converters {
     }
 
     companion object {
-        private val moshi = Moshi.Builder().build()
-        private val recurrenceRuleAdapter = moshi.adapter(RecurrenceRule::class.java)
+        private val recurrenceRuleAdapter = RecurrenceRuleJsonAdapter()
+    }
+}
+
+private class RecurrenceRuleJsonAdapter : JsonAdapter<RecurrenceRule>() {
+    override fun fromJson(reader: JsonReader): RecurrenceRule? {
+        var type: RecurrenceType? = null
+        var interval = 1
+        val daysOfWeek = mutableSetOf<DayOfWeek>()
+        var dayOfMonth = 0
+        var hour = 0
+        var minute = 0
+
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "type" -> type = runCatching { RecurrenceType.valueOf(reader.nextString()) }.getOrNull()
+                "interval" -> interval = reader.nextInt()
+                "daysOfWeek" -> {
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        runCatching { DayOfWeek.valueOf(reader.nextString()) }.getOrNull()
+                            ?.let { daysOfWeek.add(it) }
+                    }
+                    reader.endArray()
+                }
+                "dayOfMonth" -> dayOfMonth = reader.nextInt()
+                "hour" -> hour = reader.nextInt()
+                "minute" -> minute = reader.nextInt()
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+
+        return type?.let { RecurrenceRule(it, interval, daysOfWeek, dayOfMonth, hour, minute) }
+    }
+
+    override fun toJson(writer: JsonWriter, value: RecurrenceRule?) {
+        if (value == null) { writer.nullValue(); return }
+        writer.beginObject()
+        writer.name("type").value(value.type.name)
+        writer.name("interval").value(value.interval)
+        writer.name("daysOfWeek")
+        writer.beginArray()
+        value.daysOfWeek.forEach { writer.value(it.name) }
+        writer.endArray()
+        writer.name("dayOfMonth").value(value.dayOfMonth)
+        writer.name("hour").value(value.hour)
+        writer.name("minute").value(value.minute)
+        writer.endObject()
     }
 }

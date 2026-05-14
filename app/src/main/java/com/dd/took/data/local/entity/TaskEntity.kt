@@ -5,7 +5,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.dd.took.domain.model.CalendarSyncStatus
 import com.dd.took.domain.model.ParserType
-import com.dd.took.domain.model.RecurrenceRule
+import com.dd.tookparser.RecurrenceRule
 import com.dd.took.domain.model.TaskStatus
 
 @Entity(tableName = "tasks")

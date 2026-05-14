@@ -10,7 +10,7 @@ import com.dd.took.BuildConfig
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.UserSettings
 import com.dd.took.data.remote.calendar.CalendarApiClient
-import com.dd.took.domain.parser.LifeSchedule
+import com.dd.tookparser.LifeSchedule
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.notification.NightReviewScheduler
 import com.dd.took.notification.NotificationHelper

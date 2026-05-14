@@ -24,6 +24,7 @@ googleApiClientAndroid = "2.6.0"
 googleApisCalendar = "v3-rev20240927-2.0.0"
 glanceAppWidget = "1.1.1"
 coroutines = "1.9.0"
+kotlinxDatetime = "0.6.1"
 truth = "1.4.4"
 junit = "4.13.2"
 junitAndroid = "1.2.1"
@@ -81,6 +82,7 @@ play-services-auth = { group = "com.google.android.gms", name = "play-services-a
 glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glanceAppWidget" }
 # Coroutines
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinxDatetime" }
 # Test
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
