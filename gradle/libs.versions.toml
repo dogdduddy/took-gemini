@@ -14,6 +14,7 @@ hiltWork = "1.2.0"
 hiltAndroidxCompiler = "1.2.0"
 room = "2.6.1"
 datastore = "1.1.1"
+tookParser = "0.2.2"
 workManager = "2.10.0"
 retrofit = "2.11.0"
 okhttp = "4.12.0"
@@ -63,6 +64,7 @@ room-compiler = { group = "androidx.room", name = "room-compiler", version.ref =
 # DataStore
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 # WorkManager
+took-parser = { module = "com.github.dogdduddy.took-parser:parser", version.ref = "tookParser" }
 work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 # Retrofit + OkHttp
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
