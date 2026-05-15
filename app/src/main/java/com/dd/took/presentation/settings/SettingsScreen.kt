@@ -278,6 +278,20 @@ fun SettingsScreen(
             )
         }
 
+        SettingsSection("사용 패턴 수집") {
+            SettingsToggleRow(
+                label = "익명 데이터 수집",
+                description = "입력하신 일정 텍스트를 익명으로 수집해서 파서 개선에 사용합니다. " +
+                    "전화번호, 이메일, 카드번호 등은 자동으로 마스킹됩니다. " +
+                    "사용자 식별 정보는 함께 보내지지 않습니다.",
+                checked = uiState.settings.anonymousLogCollectionEnabled,
+                last = true,
+                onCheckedChange = { enabled ->
+                    viewModel.setAnonymousLogCollection(enabled)
+                },
+            )
+        }
+
         Spacer(Modifier.height(32.dp))
     }
 

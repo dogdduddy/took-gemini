@@ -5,6 +5,7 @@ import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.repository.LlmParserRepository
+import com.dd.took.domain.repository.ParserAnalyticsRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.tookparser.CalendarContextResolver
@@ -25,6 +26,7 @@ class CaptureTaskUseCase @Inject constructor(
     private val userPreferences: UserPreferences,
     private val premiumEntitlementRepository: PremiumEntitlementRepository,
     private val calendarProviderClient: CalendarProviderClient,
+    private val parserAnalyticsRepository: ParserAnalyticsRepository,
 ) {
     suspend operator fun invoke(rawInput: String): CaptureResult {
         val trimmed = rawInput.trim()
@@ -53,6 +55,11 @@ class CaptureTaskUseCase @Inject constructor(
                     hint = fallbackHint,
                 )
             }
+            parserAnalyticsRepository.logParseFailure(
+                rawInput = trimmed,
+                failureReason = "needs_fallback",
+                matchedHint = fallbackHint?.toString(),
+            )
             parseResult = llmParserRepository.parseFallback(trimmed, fallbackHint)
             parserUsed = ParserType.LLM_FALLBACK
         }
@@ -88,6 +95,15 @@ class CaptureTaskUseCase @Inject constructor(
                     )
                 }
 
+                parserAnalyticsRepository.logParseSuccess(
+                    rawInput = trimmed,
+                    parsedTitle = pr.title,
+                    matchedSegment = null,
+                    matchedPattern = null,
+                    scheduledAt = pr.scheduledAt,
+                    hasRecurrence = effectiveRule != null,
+                )
+
                 when {
                     isPast ->
                         CaptureResult.CompletedScheduled(id, pr.title, pr.scheduledAt)
@@ -115,6 +131,12 @@ class CaptureTaskUseCase @Inject constructor(
                     parsedTitle = pr.title,
                     parserType = parserUsed,
                 )
+                parserAnalyticsRepository.logCalendarContext(
+                    rawInput = trimmed,
+                    matchedPattern = pr.hint.toString(),
+                    success = false,
+                    failReason = "buffered_with_hint",
+                )
                 CaptureResult.BufferedWithCalendarHint(id, pr.title, pr.hint)
             }
             is TimeParseResult.Buffered -> {
@@ -126,6 +148,7 @@ class CaptureTaskUseCase @Inject constructor(
                 if (hasCalendarTrigger) {
                     CaptureResult.BufferedWithPremiumCalendarHint(id, pr.title)
                 } else {
+                    parserAnalyticsRepository.logParserUnmatched(rawInput = trimmed)
                     CaptureResult.Buffered(id, pr.title)
                 }
             }
@@ -134,6 +157,11 @@ class CaptureTaskUseCase @Inject constructor(
                     rawInput = trimmed,
                     parsedTitle = pr.title,
                     parserType = parserUsed,
+                )
+                parserAnalyticsRepository.logParseFailure(
+                    rawInput = trimmed,
+                    failureReason = "llm_also_failed",
+                    matchedHint = pr.hint?.toString(),
                 )
                 CaptureResult.Buffered(id, pr.title)
             }

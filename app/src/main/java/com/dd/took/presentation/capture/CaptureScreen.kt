@@ -40,6 +40,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,6 +66,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
+import com.dd.took.presentation.capture.components.ConsentPromptDialog
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
@@ -77,6 +81,7 @@ fun CaptureScreen(
     val uiState by viewModel.uiState.collectAsState()
     val focusRequester = remember { FocusRequester() }
     val colors = LocalTookColors.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
         delay(100)
@@ -90,6 +95,24 @@ fun CaptureScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.consentAcceptedEvent.collect {
+            snackbarHostState.showSnackbar(
+                message = "고마워요! 설정에서 언제든 끌 수 있어요",
+                duration = SnackbarDuration.Short,
+            )
+        }
+    }
+
+    // 동의 권유 다이얼로그
+    if (uiState.showConsentPrompt) {
+        ConsentPromptDialog(
+            onAccept = viewModel::onConsentAccepted,
+            onDecline = viewModel::onConsentDeclined,
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -157,7 +180,7 @@ fun CaptureScreen(
                     sheetState = sheetState,
                     onDismiss = viewModel::dismissSnoozeSheet,
                     onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
-                    onComplete = { viewModel.completeTask(taskId) },
+                    onComplete = { viewModel.completeTask(taskId, snoozeTask.nagCount) },
                     onStopRecurrence = { viewModel.stopRecurrence(taskId) },
                     onDeleteRecurrenceGroup = { viewModel.deleteRecurrenceGroup(taskId) },
                 )
@@ -272,6 +295,12 @@ fun CaptureScreen(
 
         Spacer(Modifier.height(8.dp))
     }
+
+    SnackbarHost(
+        hostState = snackbarHostState,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
+    } // Box
 }
 
 @Composable

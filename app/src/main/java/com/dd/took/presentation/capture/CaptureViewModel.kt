@@ -2,17 +2,23 @@ package com.dd.took.presentation.capture
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
+import com.dd.took.domain.usecase.CompleteTaskUseCase
 import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
+import com.dd.took.domain.usecase.ShouldShowConsentPromptUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -20,13 +26,19 @@ import javax.inject.Inject
 @HiltViewModel
 class CaptureViewModel @Inject constructor(
     private val captureTaskUseCase: CaptureTaskUseCase,
+    private val completeTaskUseCase: CompleteTaskUseCase,
     private val taskRepository: TaskRepository,
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val logEventUseCase: LogEventUseCase,
+    private val shouldShowConsentPromptUseCase: ShouldShowConsentPromptUseCase,
+    private val userPreferences: UserPreferences,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CaptureUiState())
     val uiState: StateFlow<CaptureUiState> = _uiState
+
+    private val _consentAcceptedEvent = MutableSharedFlow<Unit>()
+    val consentAcceptedEvent: SharedFlow<Unit> = _consentAcceptedEvent.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -89,6 +101,29 @@ class CaptureViewModel @Inject constructor(
                     },
                 )
             }
+
+            if (result !is CaptureResult.Empty) {
+                // 피드백 배너(1.5초) + 자연스러운 간격(0.5초) 후 권유 조건 체크
+                kotlinx.coroutines.delay(2000)
+                if (!_uiState.value.showConsentPrompt && shouldShowConsentPromptUseCase()) {
+                    _uiState.update { it.copy(showConsentPrompt = true) }
+                }
+            }
+        }
+    }
+
+    fun onConsentAccepted() {
+        viewModelScope.launch {
+            userPreferences.recordConsentPromptAccepted()
+            _uiState.update { it.copy(showConsentPrompt = false) }
+            _consentAcceptedEvent.emit(Unit)
+        }
+    }
+
+    fun onConsentDeclined() {
+        viewModelScope.launch {
+            userPreferences.recordConsentPromptDeclined()
+            _uiState.update { it.copy(showConsentPrompt = false) }
         }
     }
 
@@ -127,10 +162,10 @@ class CaptureViewModel @Inject constructor(
         }
     }
 
-    fun completeTask(taskId: Long) {
+    fun completeTask(taskId: Long, nagCount: Int = 0) {
         dismissSnoozeSheet()
         viewModelScope.launch {
-            taskRepository.complete(taskId)
+            completeTaskUseCase(taskId, nagCount)
         }
     }
 

@@ -239,6 +239,8 @@ class TaskRepositoryImpl @Inject constructor(
         taskDao.removeRecurrence(taskId)
     }
 
+    override suspend fun getTotalTaskCount(): Int = taskDao.getTotalCount()
+
     override suspend fun deleteRecurrenceGroup(taskId: Long) {
         val task = taskDao.getById(taskId) ?: return
         val groupId = task.recurrenceGroupId

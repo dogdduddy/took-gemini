@@ -14,6 +14,7 @@ data class CaptureUiState(
     val isUpcomingExpanded: Boolean = false,
     val upcomingTasks: List<Task> = emptyList(),
     val upcomingBeyondCount: Int = 0,
+    val showConsentPrompt: Boolean = false,
 )
 
 sealed class CaptureFeedback {
