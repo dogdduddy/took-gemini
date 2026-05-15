@@ -52,4 +52,6 @@ interface TaskRepository {
 
     /** 반복 그룹 전체 삭제: 현재 태스크 + 같은 그룹의 미래 인스턴스 전부 */
     suspend fun deleteRecurrenceGroup(taskId: Long)
+
+    suspend fun getTotalTaskCount(): Int
 }

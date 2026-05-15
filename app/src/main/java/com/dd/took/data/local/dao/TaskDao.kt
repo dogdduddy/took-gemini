@@ -165,4 +165,7 @@ interface TaskDao {
           AND id != :currentTaskId
     """)
     suspend fun deleteOtherRecurrenceInstances(groupId: String, currentTaskId: Long)
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE status != 'DELETED'")
+    suspend fun getTotalCount(): Int
 }
