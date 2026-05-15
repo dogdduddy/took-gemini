@@ -1,5 +1,7 @@
 package com.dd.took.domain.model
 
+import com.dd.tookparser.RecurrenceRule
+
 data class Task(
     val id: Long = 0,
     val rawInput: String,

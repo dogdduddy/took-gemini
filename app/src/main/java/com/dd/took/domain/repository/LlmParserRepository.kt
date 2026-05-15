@@ -1,6 +1,6 @@
 package com.dd.took.domain.repository
 
-import com.dd.took.domain.parser.TimeParseResult
+import com.dd.tookparser.TimeParseResult
 
 interface LlmParserRepository {
     /**

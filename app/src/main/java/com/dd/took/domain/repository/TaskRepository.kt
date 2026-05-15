@@ -1,7 +1,7 @@
 package com.dd.took.domain.repository
 
 import com.dd.took.domain.model.ParserType
-import com.dd.took.domain.model.RecurrenceRule
+import com.dd.tookparser.RecurrenceRule
 import com.dd.took.domain.model.Task
 import kotlinx.coroutines.flow.Flow
 
