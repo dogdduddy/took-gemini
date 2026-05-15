@@ -46,3 +46,26 @@
  -dontwarn com.google.api.services.**
  -dontwarn org.apache.http.**
  -dontwarn org.joda.time.**
+
+# Firebase Firestore
+-keep class com.google.firebase.firestore.** { *; }
+-keep class com.google.firestore.** { *; }
+-keepclassmembers class com.google.firebase.firestore.** { *; }
+-dontwarn com.google.firebase.firestore.**
+-dontwarn com.google.firestore.**
+
+# Protocol Buffers (Firestore 내부 직렬화)
+-keep class com.google.protobuf.** { *; }
+-keepclassmembers class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**
+
+# gRPC (Firestore 네트워크 스택)
+-keep class io.grpc.** { *; }
+-keep interface io.grpc.** { *; }
+-dontwarn io.grpc.**
+
+# 선택적 의존성 경고 무시 (Tink, Conscrypt, javax annotations 등)
+-dontwarn com.google.crypto.tink.**
+-dontwarn org.conscrypt.**
+-dontwarn javax.annotation.**
+-dontwarn javax.lang.model.element.Modifier
