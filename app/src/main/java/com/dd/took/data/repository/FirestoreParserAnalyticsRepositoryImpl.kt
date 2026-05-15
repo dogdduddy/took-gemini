@@ -24,7 +24,7 @@ class FirestoreParserAnalyticsRepositoryImpl @Inject constructor(
 ) : ParserAnalyticsRepository {
 
     companion object {
-        private const val SAMPLE_RATE_SUCCESS = 0.1
+        private const val SAMPLE_RATE_SUCCESS = 1.0
         private const val COLLECTION_PARSE_FAILURES = "parse_failures"
         private const val COLLECTION_PARSE_SUCCESS = "parse_success"
         private const val COLLECTION_CALENDAR_CONTEXT = "calendar_context"
