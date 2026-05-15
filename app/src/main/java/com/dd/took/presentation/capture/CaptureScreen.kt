@@ -157,7 +157,7 @@ fun CaptureScreen(
                     sheetState = sheetState,
                     onDismiss = viewModel::dismissSnoozeSheet,
                     onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
-                    onComplete = { viewModel.completeTask(taskId) },
+                    onComplete = { viewModel.completeTask(taskId, snoozeTask.nagCount) },
                     onStopRecurrence = { viewModel.stopRecurrence(taskId) },
                     onDeleteRecurrenceGroup = { viewModel.deleteRecurrenceGroup(taskId) },
                 )

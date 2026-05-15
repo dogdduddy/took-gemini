@@ -27,6 +27,7 @@ data class UserSettings(
     val calendarAccountName: String? = null,
     val calendarAccountSub: String? = null,
     val quickCaptureEnabled: Boolean = false,
+    val anonymousLogCollectionEnabled: Boolean = false,
 )
 
 data class PremiumPurchaseCache(
@@ -66,6 +67,7 @@ class UserPreferences @Inject constructor(
         private val PREMIUM_PRODUCT_ID = stringPreferencesKey("premium_product_id")
         private val PREMIUM_LAST_CHECKED_AT = longPreferencesKey("premium_last_checked_at")
         private val KEY_QUICK_CAPTURE_ENABLED = booleanPreferencesKey("quick_capture_enabled")
+        private val KEY_ANONYMOUS_LOG_COLLECTION = booleanPreferencesKey("anonymous_log_collection")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -77,6 +79,7 @@ class UserPreferences @Inject constructor(
             calendarAccountName = prefs[KEY_CALENDAR_ACCOUNT],
             calendarAccountSub = prefs[KEY_CALENDAR_ACCOUNT_SUB],
             quickCaptureEnabled = prefs[KEY_QUICK_CAPTURE_ENABLED] ?: false,
+            anonymousLogCollectionEnabled = prefs[KEY_ANONYMOUS_LOG_COLLECTION] ?: false,
         )
     }
 
@@ -128,6 +131,12 @@ class UserPreferences @Inject constructor(
     suspend fun setQuickCaptureEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_QUICK_CAPTURE_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAnonymousLogCollection(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ANONYMOUS_LOG_COLLECTION] = enabled
         }
     }
 

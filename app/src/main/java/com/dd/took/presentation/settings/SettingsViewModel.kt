@@ -227,6 +227,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setAnonymousLogCollection(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferences.setAnonymousLogCollection(enabled)
+        }
+    }
+
     fun showNightReviewPicker() = _uiState.update { it.copy(showNightReviewTimePicker = true) }
     fun hideNightReviewPicker() = _uiState.update { it.copy(showNightReviewTimePicker = false) }
     fun showNagIntervalPicker() = _uiState.update { it.copy(showNagIntervalPicker = true) }

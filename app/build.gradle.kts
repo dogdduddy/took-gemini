@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     id("kotlin-parcelize")
+    alias(libs.plugins.google.services)
 }
 
 val localProperties = Properties().apply {
@@ -28,6 +29,7 @@ android {
         targetSdk = 35
         versionCode = 3
         versionName = "1.0.1"
+        buildConfigField("String", "PARSER_VERSION", "\"${libs.versions.tookParser.get()}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -100,6 +102,17 @@ android {
                 "META-INF/*.kotlin_module",
             )
         }
+    }
+}
+
+configurations.all {
+    resolutionStrategy {
+        force("io.grpc:grpc-core:1.66.0")
+        force("io.grpc:grpc-android:1.66.0")
+        force("io.grpc:grpc-okhttp:1.66.0")
+        force("io.grpc:grpc-protobuf-lite:1.66.0")
+        force("io.grpc:grpc-stub:1.66.0")
+        force("io.grpc:grpc-util:1.66.0")
     }
 }
 
@@ -182,6 +195,11 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
+
+    // Firebase
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // parser
     implementation(libs.took.parser)
