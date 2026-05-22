@@ -74,6 +74,15 @@ class UserPreferences @Inject constructor(
         private val KEY_CONSENT_PROMPT_LAST_DECLINED_AT = longPreferencesKey("consent_prompt_last_declined_at")
         private val KEY_CONSENT_PROMPT_DECLINE_COUNT = intPreferencesKey("consent_prompt_decline_count")
         private val KEY_CONSENT_PROMPT_DISMISSED_PERMANENTLY = booleanPreferencesKey("consent_prompt_dismissed_permanently")
+
+        // Plus 구독 / 체험 상태
+        private val KEY_TRIAL_START_TIMESTAMP = longPreferencesKey("trial_start_timestamp")
+        private val KEY_TRIAL_D3_DISMISSED_AT = longPreferencesKey("trial_d3_dismissed_at")
+        private val KEY_TRIAL_D1_DISMISSED_AT = longPreferencesKey("trial_d1_dismissed_at")
+        private val KEY_IS_BETA_FOUNDER = booleanPreferencesKey("is_beta_founder")
+        private val KEY_SUB_STATE_SKU = stringPreferencesKey("sub_state_sku")
+        private val KEY_SUB_STATE_START_MILLIS = longPreferencesKey("sub_state_start_millis")
+        private val KEY_SUB_STATE_NEXT_BILLING_MILLIS = longPreferencesKey("sub_state_next_billing_millis")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -235,5 +244,71 @@ class UserPreferences @Inject constructor(
             prefs[BEDTIME_HOUR] = bedtimeHour
             prefs[BEDTIME_MINUTE] = bedtimeMinute
         }
+    }
+
+    // --- Plus 구독 / 체험 상태 ---
+
+    suspend fun recordTrialStart(startTimestampMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_TRIAL_START_TIMESTAMP] = startTimestampMillis
+        }
+    }
+
+    suspend fun dismissTrialCard(d3: Boolean = false, d1: Boolean = false) {
+        context.dataStore.edit { prefs ->
+            val now = System.currentTimeMillis()
+            if (d3) prefs[KEY_TRIAL_D3_DISMISSED_AT] = now
+            if (d1) prefs[KEY_TRIAL_D1_DISMISSED_AT] = now
+        }
+    }
+
+    suspend fun setIsBetaFounder(isFounder: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_IS_BETA_FOUNDER] = isFounder
+        }
+    }
+
+    suspend fun saveSubscriptionState(sku: String, startMillis: Long, nextBillingMillis: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_SUB_STATE_SKU] = sku
+            prefs[KEY_SUB_STATE_START_MILLIS] = startMillis
+            prefs[KEY_SUB_STATE_NEXT_BILLING_MILLIS] = nextBillingMillis
+        }
+    }
+
+    suspend fun clearSubscriptionState() {
+        context.dataStore.edit { prefs ->
+            prefs.remove(KEY_SUB_STATE_SKU)
+            prefs.remove(KEY_SUB_STATE_START_MILLIS)
+            prefs.remove(KEY_SUB_STATE_NEXT_BILLING_MILLIS)
+        }
+    }
+
+    val plusTrialStartTimestamp: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_TRIAL_START_TIMESTAMP] ?: 0L
+    }
+
+    val plusTrialD3DismissedAt: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_TRIAL_D3_DISMISSED_AT] ?: 0L
+    }
+
+    val plusTrialD1DismissedAt: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_TRIAL_D1_DISMISSED_AT] ?: 0L
+    }
+
+    val isBetaFounder: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_IS_BETA_FOUNDER] ?: false
+    }
+
+    val subscriptionStateSku: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SUB_STATE_SKU]
+    }
+
+    val subscriptionStateStartMillis: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SUB_STATE_START_MILLIS] ?: 0L
+    }
+
+    val subscriptionStateNextBillingMillis: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SUB_STATE_NEXT_BILLING_MILLIS] ?: 0L
     }
 }

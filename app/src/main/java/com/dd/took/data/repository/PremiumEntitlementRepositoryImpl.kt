@@ -13,6 +13,7 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryProductDetailsResult
 import com.android.billingclient.api.QueryPurchasesParams
 import com.dd.took.BuildConfig
+import com.dd.took.billing.BillingConstants
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.di.ApplicationScope
 import com.dd.took.domain.repository.PremiumEntitlementRepository
@@ -254,9 +255,10 @@ class PremiumEntitlementRepositoryImpl @Inject constructor(
     }
 
     private fun Purchase.grantsPremiumEntitlement(): Boolean {
-        return purchaseState == Purchase.PurchaseState.PURCHASED &&
-            !isSuspended &&
-            products.contains(BuildConfig.PREMIUM_SUBSCRIPTION_PRODUCT_ID)
+        if (purchaseState != Purchase.PurchaseState.PURCHASED || isSuspended) return false
+        // 기존 SKU + Plus 베타/정가 SKU 모두 엔타이틀먼트 인정
+        return products.contains(BuildConfig.PREMIUM_SUBSCRIPTION_PRODUCT_ID) ||
+            products.any { BillingConstants.ALL_PLUS_SKUS.contains(it) }
     }
 
     private fun String?.isDeveloperGoogleAccount(): Boolean {

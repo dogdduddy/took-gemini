@@ -76,6 +76,7 @@ private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onNavigateToPaywall: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -421,52 +422,10 @@ fun SettingsScreen(
         )
     }
 
-    // 프리미엄 안내 다이얼로그
+    // Plus 요금제 페이지로 이동 (기존 다이얼로그 → 전용 화면)
     if (uiState.showPremiumDialog) {
-        AlertDialog(
-            onDismissRequest = viewModel::hidePremiumDialog,
-            title = { Text("프리미엄 기능") },
-            text = {
-                Column {
-                    Text(
-                        "생활 패턴을 더 세밀하게 설정하면,\n" +
-                            "'퇴근길에 다이소'와 '집 가서 운동'을 구분할 수 있어요."
-                    )
-                    val message = when {
-                        uiState.isDebugPremiumUnlock -> "디버그 빌드: 프리미엄 활성화됨"
-                        uiState.premiumMessage != null -> uiState.premiumMessage
-                        else -> null
-                    }
-                    if (message != null) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = message,
-                            color = if (uiState.isDebugPremiumUnlock) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                if (!uiState.isDebugPremiumUnlock) {
-                    TextButton(
-                        enabled = !uiState.isPurchaseInProgress,
-                        onClick = {
-                            context.findActivity()?.let(viewModel::launchPremiumPurchase)
-                        },
-                    ) {
-                        Text(if (uiState.isPurchaseInProgress) "연결 중" else "구독 시작")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::hidePremiumDialog) { Text("나중에") }
-            },
-        )
+        viewModel.hidePremiumDialog()
+        onNavigateToPaywall()
     }
 }
 

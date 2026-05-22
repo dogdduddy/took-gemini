@@ -6,6 +6,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dd.took.data.local.TookDatabase
 import com.dd.took.data.local.dao.LogDao
+import com.dd.took.data.local.dao.PlusDao
 import com.dd.took.data.local.dao.TaskDao
 import dagger.Module
 import dagger.Provides
@@ -45,6 +46,28 @@ private val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+private val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS daily_premium_preview_usage (
+                date TEXT NOT NULL PRIMARY KEY,
+                count INTEGER NOT NULL DEFAULT 0,
+                last_used_at INTEGER NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS plus_usage_stats_log (
+                id TEXT NOT NULL PRIMARY KEY,
+                event_type TEXT NOT NULL,
+                expression TEXT,
+                mapped_time TEXT,
+                day_of_week INTEGER NOT NULL DEFAULT 0,
+                timestamp INTEGER NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -57,7 +80,7 @@ object DatabaseModule {
             TookDatabase::class.java,
             "took.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 
     @Provides
@@ -65,4 +88,7 @@ object DatabaseModule {
 
     @Provides
     fun provideLogDao(db: TookDatabase): LogDao = db.logDao()
+
+    @Provides
+    fun providePlusDao(db: TookDatabase): PlusDao = db.plusDao()
 }
