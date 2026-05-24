@@ -75,6 +75,9 @@ class UserPreferences @Inject constructor(
         private val KEY_CONSENT_PROMPT_DECLINE_COUNT = intPreferencesKey("consent_prompt_decline_count")
         private val KEY_CONSENT_PROMPT_DISMISSED_PERMANENTLY = booleanPreferencesKey("consent_prompt_dismissed_permanently")
 
+        // Plus 프로모 카드
+        private val KEY_PROMO_CARD_DISMISSED_AT = longPreferencesKey("promo_card_dismissed_at")
+
         // Plus 구독 / 체험 상태
         private val KEY_TRIAL_START_TIMESTAMP = longPreferencesKey("trial_start_timestamp")
         private val KEY_TRIAL_D3_DISMISSED_AT = longPreferencesKey("trial_d3_dismissed_at")
@@ -310,5 +313,15 @@ class UserPreferences @Inject constructor(
 
     val subscriptionStateNextBillingMillis: Flow<Long> = context.dataStore.data.map { prefs ->
         prefs[KEY_SUB_STATE_NEXT_BILLING_MILLIS] ?: 0L
+    }
+
+    val promoCardDismissedAt: Flow<Long> = context.dataStore.data.map { prefs ->
+        prefs[KEY_PROMO_CARD_DISMISSED_AT] ?: 0L
+    }
+
+    suspend fun dismissPromoCard() {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_PROMO_CARD_DISMISSED_AT] = System.currentTimeMillis()
+        }
     }
 }

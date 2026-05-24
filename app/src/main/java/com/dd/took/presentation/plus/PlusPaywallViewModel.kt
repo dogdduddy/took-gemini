@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.ProductDetails
 import com.dd.took.billing.BillingConstants
+import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.PricingResult
 import com.dd.took.domain.model.SubscriptionState
 import com.dd.took.domain.model.TrialCardType
@@ -13,8 +14,12 @@ import com.dd.took.domain.model.TrialState
 import com.dd.took.domain.model.UsageStatsResult
 import com.dd.took.domain.repository.PlusSubscriptionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -58,11 +63,16 @@ data class DailyPreviewUiState(
     val hasExceededLimit: Boolean = false,
 )
 
+data class PlusCardsState(
+    val showPromoCard: Boolean = false,
+)
+
 enum class PlusPlan { MONTHLY, YEARLY }
 
 @HiltViewModel
 class PlusPaywallViewModel @Inject constructor(
     private val plusSubscriptionRepository: PlusSubscriptionRepository,
+    private val userPreferences: UserPreferences,
 ) : ViewModel() {
 
     private val _paywallState = MutableStateFlow(PlusPaywallUiState())
@@ -76,6 +86,14 @@ class PlusPaywallViewModel @Inject constructor(
 
     private val _dailyPreviewState = MutableStateFlow(DailyPreviewUiState())
     val dailyPreviewState: StateFlow<DailyPreviewUiState> = _dailyPreviewState
+
+    private val _plusCardsState = MutableStateFlow(PlusCardsState())
+    val plusCardsState: StateFlow<PlusCardsState> = _plusCardsState
+
+    private val _purchaseSuccessEvent = MutableSharedFlow<Unit>()
+    val purchaseSuccessEvent: SharedFlow<Unit> = _purchaseSuccessEvent.asSharedFlow()
+
+    private var wasActive: Boolean = false
 
     init {
         loadPaywall()
@@ -155,6 +173,12 @@ class PlusPaywallViewModel @Inject constructor(
     private fun observeSubscriptionState() {
         viewModelScope.launch {
             plusSubscriptionRepository.subscriptionState.collect { state ->
+                // 구독 비활성 → 활성으로 전환 시 purchaseSuccessEvent 발행
+                if (state.isActive && !wasActive) {
+                    _purchaseSuccessEvent.emit(Unit)
+                }
+                wasActive = state.isActive
+
                 if (state.isActive) {
                     val isBeta = BillingConstants.BETA_SKUS.contains(state.activeSku)
                     val priceDisplay = if (isBeta) {
@@ -232,6 +256,28 @@ class PlusPaywallViewModel @Inject constructor(
             )
         }
         return count <= DAILY_MAX
+    }
+
+    fun loadPromoCardState() {
+        viewModelScope.launch {
+            val subscriptionState = plusSubscriptionRepository.subscriptionState.first()
+            val isPremium = subscriptionState.isActive
+            val trialState = plusSubscriptionRepository.getTrialState()
+            val dismissedAt = userPreferences.promoCardDismissedAt.first()
+            val now = System.currentTimeMillis()
+            val sevenDaysMs = 7L * 24 * 60 * 60 * 1000
+            val shouldShow = !isPremium &&
+                trialState.startTimestampMillis == 0L &&
+                (dismissedAt == 0L || now - dismissedAt > sevenDaysMs)
+            _plusCardsState.update { it.copy(showPromoCard = shouldShow) }
+        }
+    }
+
+    fun dismissPromoCard() {
+        viewModelScope.launch {
+            userPreferences.dismissPromoCard()
+            _plusCardsState.update { it.copy(showPromoCard = false) }
+        }
     }
 
     fun clearError() {

@@ -4,10 +4,13 @@ import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.ParserType
+import com.dd.took.domain.model.PlusUsageEventType
 import com.dd.took.domain.repository.LlmParserRepository
 import com.dd.took.domain.repository.ParserAnalyticsRepository
+import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
+import com.dd.took.util.PlusUsageEvaluator
 import com.dd.tookparser.CalendarContextResolver
 import com.dd.tookparser.LifeSegmentResolver
 import com.dd.tookparser.RecurrenceRule
@@ -27,6 +30,7 @@ class CaptureTaskUseCase @Inject constructor(
     private val premiumEntitlementRepository: PremiumEntitlementRepository,
     private val calendarProviderClient: CalendarProviderClient,
     private val parserAnalyticsRepository: ParserAnalyticsRepository,
+    private val plusSubscriptionRepository: PlusSubscriptionRepository,
 ) {
     suspend operator fun invoke(rawInput: String): CaptureResult {
         val trimmed = rawInput.trim()
@@ -191,7 +195,64 @@ class CaptureTaskUseCase @Inject constructor(
             )
         }
 
+        // Plus 사용량 이벤트 기록 (프리미엄 사용자만)
+        if (isPremium) {
+            recordPlusUsageEvents(trimmed, result, effectiveRule)
+        }
+
         return result
+    }
+
+    private suspend fun recordPlusUsageEvents(
+        input: String,
+        result: CaptureResult,
+        effectiveRule: RecurrenceRule?,
+    ) {
+        when (result) {
+            is CaptureResult.Scheduled, is CaptureResult.CompletedScheduled -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_SUCCESS,
+                )
+                if (effectiveRule != null) {
+                    plusSubscriptionRepository.recordPlusUsageEvent(
+                        type = PlusUsageEventType.RECURRING_EVENT_ADDED,
+                    )
+                } else if (PlusUsageEvaluator.isPlusFeatureInput(input)) {
+                    val keyword = PlusUsageEvaluator.getMatchedLifestyleKeyword(input)
+                    val scheduledAt = when (result) {
+                        is CaptureResult.Scheduled -> result.scheduledAt
+                        is CaptureResult.CompletedScheduled -> result.scheduledAt
+                        else -> null
+                    }
+                    plusSubscriptionRepository.recordPlusUsageEvent(
+                        type = PlusUsageEventType.LIFESTYLE_KEYWORD_CONVERTED,
+                        expression = keyword,
+                        mappedTime = scheduledAt?.let { formatScheduledTime(it) },
+                    )
+                }
+            }
+            is CaptureResult.ScheduledRecurring -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_SUCCESS,
+                )
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.RECURRING_EVENT_ADDED,
+                )
+            }
+            is CaptureResult.Buffered, is CaptureResult.BufferedWithCalendarHint -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_FAIL,
+                )
+            }
+            else -> Unit
+        }
+    }
+
+    private fun formatScheduledTime(millis: Long): String {
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("M/d HH:mm")
+        return java.time.Instant.ofEpochMilli(millis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(formatter)
     }
 
     private fun containsCalendarTrigger(input: String): Boolean {

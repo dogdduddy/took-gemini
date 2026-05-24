@@ -4,8 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.LogEvent
+import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.domain.repository.PlusSubscriptionRepository
+import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
@@ -13,6 +16,7 @@ import com.dd.took.domain.usecase.CompleteTaskUseCase
 import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
 import com.dd.took.domain.usecase.ShouldShowConsentPromptUseCase
+import com.dd.took.util.PlusUsageEvaluator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +36,8 @@ class CaptureViewModel @Inject constructor(
     private val logEventUseCase: LogEventUseCase,
     private val shouldShowConsentPromptUseCase: ShouldShowConsentPromptUseCase,
     private val userPreferences: UserPreferences,
+    private val plusSubscriptionRepository: PlusSubscriptionRepository,
+    private val premiumEntitlementRepository: PremiumEntitlementRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CaptureUiState())
@@ -39,6 +45,9 @@ class CaptureViewModel @Inject constructor(
 
     private val _consentAcceptedEvent = MutableSharedFlow<Unit>()
     val consentAcceptedEvent: SharedFlow<Unit> = _consentAcceptedEvent.asSharedFlow()
+
+    private val _navigateToPaywallEvent = MutableSharedFlow<Unit>()
+    val navigateToPaywallEvent: SharedFlow<Unit> = _navigateToPaywallEvent.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -71,44 +80,95 @@ class CaptureViewModel @Inject constructor(
         val text = _uiState.value.inputText.trim()
         if (text.isBlank()) return
 
-        _uiState.update { it.copy(inputText = "", isLoading = true, feedback = null) }
-
         viewModelScope.launch {
+            // Plus 기능 입력 + 비프리미엄 → 바텀시트 표시
+            if (PlusUsageEvaluator.isPlusFeatureInput(text) && !premiumEntitlementRepository.isPremiumNow()) {
+                val count = plusSubscriptionRepository.getTodayPreviewCount()
+                _uiState.update {
+                    it.copy(
+                        inputText = "",
+                        pendingPlusInput = text,
+                        pendingPlusPreviewCount = count,
+                        pendingPlusExceeded = count >= 3,
+                    )
+                }
+                return@launch
+            }
+
+            _uiState.update { it.copy(inputText = "", isLoading = true, feedback = null) }
             val result = captureTaskUseCase(text)
-            _uiState.update { state ->
-                state.copy(
-                    isLoading = false,
-                    feedback = when (result) {
-                        is CaptureResult.Scheduled ->
-                            CaptureFeedback.Scheduled(result.title, result.scheduledAt)
-                        is CaptureResult.CompletedScheduled ->
-                            CaptureFeedback.CompletedScheduled(result.title, result.scheduledAt)
-                        is CaptureResult.Buffered ->
-                            CaptureFeedback.Buffered(result.title)
-                        is CaptureResult.ScheduledRecurring ->
-                            CaptureFeedback.ScheduledRecurring(
-                                result.title, result.scheduledAt, result.recurrenceDescription,
-                            )
-                        is CaptureResult.ScheduledWithPremiumHint ->
-                            CaptureFeedback.ScheduledWithPremiumHint(
-                                result.title, result.scheduledAt, result.hintMessage,
-                            )
-                        is CaptureResult.BufferedWithCalendarHint ->
-                            CaptureFeedback.BufferedWithCalendarHint(result.title, result.hint)
-                        is CaptureResult.BufferedWithPremiumCalendarHint ->
-                            CaptureFeedback.BufferedWithPremiumCalendarHint(result.title)
-                        is CaptureResult.Empty -> null
-                    },
+            handleCaptureResult(result)
+        }
+    }
+
+    private suspend fun handleCaptureResult(result: CaptureResult) {
+        _uiState.update { state ->
+            state.copy(
+                isLoading = false,
+                feedback = when (result) {
+                    is CaptureResult.Scheduled ->
+                        CaptureFeedback.Scheduled(result.title, result.scheduledAt)
+                    is CaptureResult.CompletedScheduled ->
+                        CaptureFeedback.CompletedScheduled(result.title, result.scheduledAt)
+                    is CaptureResult.Buffered ->
+                        CaptureFeedback.Buffered(result.title)
+                    is CaptureResult.ScheduledRecurring ->
+                        CaptureFeedback.ScheduledRecurring(
+                            result.title, result.scheduledAt, result.recurrenceDescription,
+                        )
+                    is CaptureResult.ScheduledWithPremiumHint ->
+                        CaptureFeedback.ScheduledWithPremiumHint(
+                            result.title, result.scheduledAt, result.hintMessage,
+                        )
+                    is CaptureResult.BufferedWithCalendarHint ->
+                        CaptureFeedback.BufferedWithCalendarHint(result.title, result.hint)
+                    is CaptureResult.BufferedWithPremiumCalendarHint ->
+                        CaptureFeedback.BufferedWithPremiumCalendarHint(result.title)
+                    is CaptureResult.Empty -> null
+                },
+            )
+        }
+
+        if (result !is CaptureResult.Empty) {
+            // 피드백 배너(1.5초) + 자연스러운 간격(0.5초) 후 권유 조건 체크
+            kotlinx.coroutines.delay(2000)
+            if (!_uiState.value.showConsentPrompt && shouldShowConsentPromptUseCase()) {
+                _uiState.update { it.copy(showConsentPrompt = true) }
+            }
+        }
+    }
+
+    fun onPreviewTryOnce() {
+        val input = _uiState.value.pendingPlusInput ?: return
+        viewModelScope.launch {
+            plusSubscriptionRepository.incrementAndGetPreviewCount()
+            _uiState.update { it.copy(pendingPlusInput = null, isLoading = true, feedback = null) }
+            val result = captureTaskUseCase(input)
+            handleCaptureResult(result)
+        }
+    }
+
+    fun onPreviewSaveToBuffer() {
+        val input = _uiState.value.pendingPlusInput ?: return
+        viewModelScope.launch {
+            taskRepository.saveBuffered(input, input, ParserType.MANUAL)
+            _uiState.update {
+                it.copy(
+                    pendingPlusInput = null,
+                    feedback = CaptureFeedback.Buffered(input),
                 )
             }
+        }
+    }
 
-            if (result !is CaptureResult.Empty) {
-                // 피드백 배너(1.5초) + 자연스러운 간격(0.5초) 후 권유 조건 체크
-                kotlinx.coroutines.delay(2000)
-                if (!_uiState.value.showConsentPrompt && shouldShowConsentPromptUseCase()) {
-                    _uiState.update { it.copy(showConsentPrompt = true) }
-                }
-            }
+    fun onPreviewDismiss() {
+        _uiState.update { it.copy(pendingPlusInput = null) }
+    }
+
+    fun onNavigateToPaywallFromPreview() {
+        viewModelScope.launch {
+            _navigateToPaywallEvent.emit(Unit)
+            _uiState.update { it.copy(pendingPlusInput = null) }
         }
     }
 

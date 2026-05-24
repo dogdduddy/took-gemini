@@ -15,6 +15,10 @@ data class CaptureUiState(
     val upcomingTasks: List<Task> = emptyList(),
     val upcomingBeyondCount: Int = 0,
     val showConsentPrompt: Boolean = false,
+    // Plus 미리보기 바텀시트
+    val pendingPlusInput: String? = null,
+    val pendingPlusPreviewCount: Int = 0,
+    val pendingPlusExceeded: Boolean = false,
 )
 
 sealed class CaptureFeedback {

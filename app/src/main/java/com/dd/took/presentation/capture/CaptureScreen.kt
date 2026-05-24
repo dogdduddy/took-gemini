@@ -46,6 +46,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +70,10 @@ import com.dd.took.presentation.buffer.components.DateTimePickerSheet
 import com.dd.took.presentation.capture.components.ConsentPromptDialog
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
+import com.dd.took.presentation.plus.DailyPreviewBottomSheet
+import com.dd.took.presentation.plus.PlusPaywallViewModel
+import com.dd.took.presentation.plus.PlusPromoCard
+import com.dd.took.presentation.plus.TrialExpiryCardHost
 import com.dd.took.util.RelativeDateFormatter
 import com.dd.took.util.toDisplayTime
 import kotlinx.coroutines.delay
@@ -76,12 +81,21 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureScreen(
+    onNavigateToPaywall: () -> Unit = {},
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val focusRequester = remember { FocusRequester() }
     val colors = LocalTookColors.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val plusVm: PlusPaywallViewModel = hiltViewModel()
+    val trialCardState by plusVm.trialCardState.collectAsState()
+    val plusCardsState by plusVm.plusCardsState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        plusVm.loadPromoCardState()
+    }
 
     LaunchedEffect(Unit) {
         delay(100)
@@ -104,12 +118,36 @@ fun CaptureScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.navigateToPaywallEvent.collect {
+            onNavigateToPaywall()
+        }
+    }
+
     // 동의 권유 다이얼로그
     if (uiState.showConsentPrompt) {
         ConsentPromptDialog(
             onAccept = viewModel::onConsentAccepted,
             onDecline = viewModel::onConsentDeclined,
         )
+    }
+
+    // DailyPreview 바텀시트
+    uiState.pendingPlusInput?.let { input ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = viewModel::onPreviewDismiss,
+            sheetState = sheetState,
+        ) {
+            DailyPreviewBottomSheet(
+                rawInput = input,
+                todayCount = uiState.pendingPlusPreviewCount,
+                exceeded = uiState.pendingPlusExceeded,
+                onTryOnce = viewModel::onPreviewTryOnce,
+                onSaveToBuffer = viewModel::onPreviewSaveToBuffer,
+                onNavigateToPaywall = viewModel::onNavigateToPaywallFromPreview,
+            )
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -131,6 +169,23 @@ fun CaptureScreen(
         }
 
         Spacer(Modifier.height(8.dp))
+
+        // PromoCard: 트라이얼 카드가 표시 중이 아닐 때만 노출
+        val showTrialCard = trialCardState.showD1Card || trialCardState.showD3Card
+        if (!showTrialCard && plusCardsState.showPromoCard) {
+            PlusPromoCard(
+                onDismiss = plusVm::dismissPromoCard,
+                onNavigateToPaywall = onNavigateToPaywall,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+
+        // TrialExpiryCardHost: D-3 / D-1 카드 자동 표시
+        TrialExpiryCardHost(
+            onNavigateToPaywall = onNavigateToPaywall,
+            viewModel = plusVm,
+        )
+        if (showTrialCard) Spacer(Modifier.height(8.dp))
 
         UpcomingCard(
             tasks = uiState.upcomingTasks,

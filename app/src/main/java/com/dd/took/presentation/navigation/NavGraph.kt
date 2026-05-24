@@ -20,7 +20,9 @@ fun TookNavGraph(
         startDestination = startDestination,
     ) {
         composable(Screen.Capture.route) {
-            CaptureScreen()
+            CaptureScreen(
+                onNavigateToPaywall = { navController.navigate(Screen.PlusPaywall.route) },
+            )
         }
         composable(Screen.Buffer.route) {
             BufferListScreen()
