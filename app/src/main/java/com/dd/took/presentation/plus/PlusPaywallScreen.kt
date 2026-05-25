@@ -77,7 +77,6 @@ fun PlusPaywallScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
             // ── 베타 배너 ──────────────────────────────────────────────
