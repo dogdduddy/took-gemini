@@ -8,15 +8,14 @@ import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.domain.repository.PlusSubscriptionRepository
-import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
 import com.dd.took.domain.usecase.CompleteTaskUseCase
 import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
+import com.dd.took.domain.usecase.PreviewResult
 import com.dd.took.domain.usecase.ShouldShowConsentPromptUseCase
-import com.dd.took.util.PlusUsageEvaluator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +36,6 @@ class CaptureViewModel @Inject constructor(
     private val shouldShowConsentPromptUseCase: ShouldShowConsentPromptUseCase,
     private val userPreferences: UserPreferences,
     private val plusSubscriptionRepository: PlusSubscriptionRepository,
-    private val premiumEntitlementRepository: PremiumEntitlementRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CaptureUiState())
@@ -80,24 +78,25 @@ class CaptureViewModel @Inject constructor(
         val text = _uiState.value.inputText.trim()
         if (text.isBlank()) return
 
+        _uiState.update { it.copy(inputText = "", isLoading = true) }
+
         viewModelScope.launch {
-            // Plus 기능 입력 + 비프리미엄 → 바텀시트 표시
-            if (PlusUsageEvaluator.isPlusFeatureInput(text) && !premiumEntitlementRepository.isPremiumNow()) {
-                val count = plusSubscriptionRepository.getTodayPreviewCount()
+            val previewResult = captureTaskUseCase.preview(text)
+
+            if (previewResult is PreviewResult.Parsed && previewResult.needsPlusPreview) {
+                val todayCount = plusSubscriptionRepository.getTodayPreviewCount()
                 _uiState.update {
                     it.copy(
-                        inputText = "",
+                        isLoading = false,
                         pendingPlusInput = text,
-                        pendingPlusPreviewCount = count,
-                        pendingPlusExceeded = count >= 3,
+                        pendingPlusPreviewCount = todayCount,
+                        pendingPlusExceeded = todayCount >= DAILY_PREVIEW_LIMIT,
                     )
                 }
-                return@launch
+            } else {
+                val result = captureTaskUseCase.commit(text)
+                handleCaptureResult(result)
             }
-
-            _uiState.update { it.copy(inputText = "", isLoading = true, feedback = null) }
-            val result = captureTaskUseCase(text)
-            handleCaptureResult(result)
         }
     }
 
@@ -143,7 +142,8 @@ class CaptureViewModel @Inject constructor(
         viewModelScope.launch {
             plusSubscriptionRepository.incrementAndGetPreviewCount()
             _uiState.update { it.copy(pendingPlusInput = null, isLoading = true, feedback = null) }
-            val result = captureTaskUseCase(input)
+            // usePremiumOverride=true: 이번 한 번은 Plus로 변환
+            val result = captureTaskUseCase.commit(input, usePremiumOverride = true)
             handleCaptureResult(result)
         }
     }
@@ -288,5 +288,9 @@ class CaptureViewModel @Inject constructor(
 
     fun cancelEdit() {
         _uiState.update { it.copy(editingTask = null, editingText = "") }
+    }
+
+    companion object {
+        private const val DAILY_PREVIEW_LIMIT = 3
     }
 }
