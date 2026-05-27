@@ -1,9 +1,10 @@
 package com.dd.took.presentation.capture
 
+import androidx.compose.ui.text.input.TextFieldValue
 import com.dd.took.domain.model.Task
 
 data class CaptureUiState(
-    val inputText: String = "",
+    val inputText: TextFieldValue = TextFieldValue(""),
     val isLoading: Boolean = false,
     val recentTasks: List<Task> = emptyList(),
     val feedback: CaptureFeedback? = null,

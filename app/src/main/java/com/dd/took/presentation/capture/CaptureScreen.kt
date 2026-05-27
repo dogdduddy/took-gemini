@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -52,7 +54,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -67,6 +71,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
+import com.dd.took.presentation.buffer.components.HintChip
+import com.dd.took.presentation.buffer.components.HintItemData
+import com.dd.took.presentation.capture.components.CheatSheetBottomSheet
 import com.dd.took.presentation.capture.components.ConsentPromptDialog
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
@@ -88,6 +95,7 @@ fun CaptureScreen(
     val focusRequester = remember { FocusRequester() }
     val colors = LocalTookColors.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var showCheatSheet by remember { mutableStateOf(false) }
 
     val plusVm: PlusPaywallViewModel = hiltViewModel()
     val trialCardState by plusVm.trialCardState.collectAsState()
@@ -228,8 +236,36 @@ fun CaptureScreen(
                 }
             } else {
                 item(key = "empty") {
-                    EmptyCaptureLog(onHintTap = viewModel::onInputChange)
+                    EmptyCaptureLog(onHintTap = viewModel::onChipClick)
                 }
+            }
+        }
+
+        val hintItems = remember {
+            listOf(
+                HintItemData("예시 보기", isActionFlag = true),
+                HintItemData("\"퇴근 전에 보고서 작성\"", isActionFlag = false),
+                HintItemData("\"내일 4시 미팅\"", isActionFlag = false),
+                HintItemData("\"퇴근하고 마트\"", isActionFlag = false)
+            )
+        }
+
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp) // 좌우 여백 미세조정
+        ) {
+            items(hintItems) { item ->
+                HintChip(
+                    item = item,
+                    onClick = {
+                        if (item.isActionFlag) {
+                            showCheatSheet = true // 첫 번째 칩 액션: 예시 다이얼로그/바텀시트 열기
+                        } else {
+                            viewModel.onChipClick(item.text.trim('"')) // 나머지 칩 액션: 따옴표 제거 후 텍스트 필드에 삽입
+                        }
+                    }
+                )
             }
         }
 
@@ -271,7 +307,7 @@ fun CaptureScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.CenterStart,
                         ) {
-                            if (uiState.inputText.isBlank()) {
+                            if (uiState.inputText.text.isBlank()) {
                                 Text(
                                     text = "지금 생각나는 것을 툭 던지세요!",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -287,11 +323,11 @@ fun CaptureScreen(
             Surface(
                 modifier = Modifier.size(40.dp),
                 shape = CircleShape,
-                color = colors.accent.copy(alpha = if (uiState.inputText.isNotBlank()) 1f else 0.4f),
+                color = colors.accent.copy(alpha = if (uiState.inputText.text.isNotBlank()) 1f else 0.4f),
             ) {
                 IconButton(
                     onClick = viewModel::onSubmit,
-                    enabled = uiState.inputText.isNotBlank(),
+                    enabled = uiState.inputText.text.isNotBlank(),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
@@ -359,6 +395,11 @@ fun CaptureScreen(
                 }
             },
         )
+    }
+
+    // 오버레이: 치트시트
+    if (showCheatSheet) {
+        // TODO: CheatSheetBottomSheet
     }
 
     SnackbarHost(
