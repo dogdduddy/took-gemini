@@ -86,6 +86,9 @@ class UserPreferences @Inject constructor(
         private val KEY_SUB_STATE_SKU = stringPreferencesKey("sub_state_sku")
         private val KEY_SUB_STATE_START_MILLIS = longPreferencesKey("sub_state_start_millis")
         private val KEY_SUB_STATE_NEXT_BILLING_MILLIS = longPreferencesKey("sub_state_next_billing_millis")
+
+        // 온보딩
+        private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -129,6 +132,18 @@ class UserPreferences @Inject constructor(
             productId = prefs[PREMIUM_PRODUCT_ID],
             lastCheckedAtMillis = prefs[PREMIUM_LAST_CHECKED_AT] ?: 0L,
         )
+    }
+
+    val onboardingCompleted: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_ONBOARDING_COMPLETED] ?: false
+    }
+
+    suspend fun getOnboardingCompletedSync(): Boolean = onboardingCompleted.first()
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ONBOARDING_COMPLETED] = completed
+        }
     }
 
     suspend fun getLifeScheduleSync(): LifeSchedule = lifeSchedule.first()
