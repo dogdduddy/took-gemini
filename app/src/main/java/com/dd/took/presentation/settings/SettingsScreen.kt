@@ -78,8 +78,9 @@ private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    onNavigateToPaywall: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    onNavigateToPaywall: () -> Unit = {},
+    onNavigateToHelp: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -307,6 +308,15 @@ fun SettingsScreen(
             )
         }
 
+        SettingsSection("지원") {
+            SettingsRow(
+                label = "자주 묻는 질문",
+                value = "",
+                last = true,
+                onClick = onNavigateToHelp,
+            )
+        }
+
         Spacer(Modifier.height(32.dp))
     }
 
@@ -318,7 +328,7 @@ fun SettingsScreen(
         )
         AlertDialog(
             onDismissRequest = viewModel::hideNightReviewPicker,
-            title = { Text("나이트 리뷰 시각") },
+            title = { Text("'나중에' 알림 시각'") },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {

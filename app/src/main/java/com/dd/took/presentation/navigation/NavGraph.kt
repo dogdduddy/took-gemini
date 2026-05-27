@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.dd.took.presentation.buffer.BufferListScreen
 import com.dd.took.presentation.capture.CaptureScreen
+import com.dd.took.presentation.help.HelpScreen
 import com.dd.took.presentation.plus.PlusCelebrationScreen
 import com.dd.took.presentation.plus.PlusPaywallScreen
 import com.dd.took.presentation.settings.SettingsScreen
@@ -30,7 +31,11 @@ fun TookNavGraph(
         composable(Screen.Settings.route) {
             SettingsScreen(
                 onNavigateToPaywall = { navController.navigate(Screen.PlusPaywall.route) },
+                onNavigateToHelp = { navController.navigate(Screen.Help.route) }
             )
+        }
+        composable(Screen.Help.route) {
+            HelpScreen(onNavigateUp = { navController.navigateUp() })
         }
         composable(Screen.PlusPaywall.route) {
             PlusPaywallScreen(

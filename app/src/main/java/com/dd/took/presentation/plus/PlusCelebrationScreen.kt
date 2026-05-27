@@ -305,7 +305,7 @@ private fun PriceComparisonCard(colors: TookColors) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "구독 취소 후 재가입할 때도 조건은 도움말 FAQ에서 확인이 가능해요.",
+            text = "구독 취소 후 재가입할 때도 조건은 '자주 묻는 질문'에서 확인이 가능해요.",
             style = MaterialTheme.typography.labelSmall,
             color = colors.textMuted,
             lineHeight = 18.sp,

@@ -21,6 +21,8 @@ data class TookColors(
     val white: Color,
     val black: Color,
     val overlay: Color,
+    val badgePlusBg: Color,
+    val badgePlusText: Color,
 )
 
 val TookLightColors = TookColors(
@@ -40,7 +42,10 @@ val TookLightColors = TookColors(
     white = Color(0xFFFFFFFF),
     black = Color(0xFF1A1A1A),
     overlay = Color(0x66000000),
-)
+    badgePlusBg = Color(0xFFFDF4E0),
+    badgePlusText = Color(0xFFB8821F),
+
+    )
 
 val TookDarkColors = TookColors(
     bg = Color(0xFF121212),
@@ -59,6 +64,8 @@ val TookDarkColors = TookColors(
     white = Color(0xFFE8E8E8),
     black = Color(0xFF0A0A0A),
     overlay = Color(0x99000000),
+    badgePlusBg = Color(0xFF3A2E1A),
+    badgePlusText = Color(0xFFE8B547),
 )
 
 val StatusBuffered = Color(0xFFA0A0A0)
