@@ -470,7 +470,7 @@ fun SettingsScreen(
 
 private fun getExampleForSetting(name: String): Pair<String, String> = when (name) {
     "통근 시간" -> "출근하고 30분 뒤 약 먹기" to "오전 9시30분"
-    "점심 시각" -> "점심쯤 약 먹기" to "오후 12시 30분"
+    "점심 시각" -> "점심에 약 먹기" to "오후 12시 30분"
     "저녁 시각" -> "저녁 먹고 산책" to "오후 7시 30분"
     "기상 시각" -> "일어나서 영양제" to "오전 8시"
     "취침 시각" -> "자기 전에 약 먹기" to "오후 11시"

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -14,7 +15,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
@@ -31,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -40,6 +44,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var sessionTracker: SessionTracker
     @Inject lateinit var premiumEntitlementRepository: PremiumEntitlementRepository
     @Inject lateinit var taskRepository: TaskRepository
+    @Inject lateinit var userPreferences: UserPreferences
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var navController: NavController? = null
@@ -56,10 +61,12 @@ class MainActivity : ComponentActivity() {
             runCatching { premiumEntitlementRepository.refreshPurchases() }
         }
 
+        val onboardingCompleted = runBlocking { userPreferences.getOnboardingCompletedSync() }
         val startScreen = intent?.getStringExtra("start_screen")
-        val startDestination = when (startScreen) {
-            "buffer" -> Screen.Buffer.route
-            "settings" -> Screen.Settings.route
+        val startDestination = when {
+            !onboardingCompleted -> Screen.Onboarding.route
+            startScreen == "buffer" -> Screen.Buffer.route
+            startScreen == "settings" -> Screen.Settings.route
             else -> Screen.Capture.route
         }
 
@@ -68,6 +75,11 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController().also { this.navController = it }
                 val colors = LocalTookColors.current
                 val bufferedTasks by taskRepository.getBufferedTasks().collectAsState(initial = emptyList())
+                val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+                val showBottomBar = currentRoute !in listOf(
+                    Screen.Onboarding.route,
+                    Screen.Help.route,
+                )
 
                 // 앱이 새로 실행될 때(onCreate) 딥링크 처리
                 // navController가 준비된 후 첫 컴포지션에서 실행된다
@@ -79,15 +91,18 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     containerColor = colors.bg,
                     bottomBar = {
-                        BottomNavBar(
-                            navController = navController,
-                            bufferCount = bufferedTasks.size,
-                        )
+                        if (showBottomBar) {
+                            BottomNavBar(
+                                navController = navController,
+                                bufferCount = bufferedTasks.size,
+                            )
+                        }
                     },
                 ) { innerPadding ->
                     Surface(
                         modifier = Modifier
                             .padding(innerPadding)
+                            .consumeWindowInsets(innerPadding)
                             .statusBarsPadding(),
                         color = colors.bg,
                     ) {

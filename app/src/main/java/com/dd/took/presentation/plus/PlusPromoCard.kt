@@ -67,7 +67,7 @@ fun PlusPromoCard(
             )
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "퇴근하고, 점심쯤 같은 표현을 자동으로 시간으로 바꿔드려요",
+                text = "퇴근하고, 점심에 같은 표현을 자동으로 시간으로 바꿔드려요",
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSec,
                 lineHeight = 18.sp,

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
@@ -52,7 +54,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -67,6 +71,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
+import com.dd.took.presentation.buffer.components.HintChip
+import com.dd.took.presentation.buffer.components.HintItemData
+import com.dd.took.presentation.capture.components.CheatSheetBottomSheet
 import com.dd.took.presentation.capture.components.ConsentPromptDialog
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
@@ -88,6 +95,7 @@ fun CaptureScreen(
     val focusRequester = remember { FocusRequester() }
     val colors = LocalTookColors.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var showCheatSheet by remember { mutableStateOf(false) }
 
     val plusVm: PlusPaywallViewModel = hiltViewModel()
     val trialCardState by plusVm.trialCardState.collectAsState()
@@ -157,57 +165,66 @@ fun CaptureScreen(
             .imePadding()
             .padding(horizontal = 12.dp),
     ) {
-        AnimatedVisibility(
-            visible = uiState.feedback != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            uiState.feedback?.let { feedback ->
-                FeedbackBanner(feedback)
-                Spacer(Modifier.height(8.dp))
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
         // PromoCard: 트라이얼 카드가 표시 중이 아닐 때만 노출
         val showTrialCard = trialCardState.showD1Card || trialCardState.showD3Card
-        if (!showTrialCard && plusCardsState.showPromoCard) {
-            PlusPromoCard(
-                onDismiss = plusVm::dismissPromoCard,
-                onNavigateToPaywall = onNavigateToPaywall,
-            )
-            Spacer(Modifier.height(8.dp))
-        }
+        val listState = rememberLazyListState()
 
-        // TrialExpiryCardHost: D-3 / D-1 카드 자동 표시
-        TrialExpiryCardHost(
-            onNavigateToPaywall = onNavigateToPaywall,
-            viewModel = plusVm,
-        )
-        if (showTrialCard) Spacer(Modifier.height(8.dp))
+        // 모든 스크롤 콘텐츠를 단일 LazyColumn으로 통합
+        // → UpcomingCard가 확장돼도 LazyColumn이 스크롤로 흡수, 입력 바는 항상 고정
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 4.dp),
+        ) {
+            // 피드백 배너
+            item(key = "feedback") {
+                AnimatedVisibility(
+                    visible = uiState.feedback != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    uiState.feedback?.let { feedback ->
+                        FeedbackBanner(feedback)
+                    }
+                }
+            }
 
-        UpcomingCard(
-            tasks = uiState.upcomingTasks,
-            beyondCount = uiState.upcomingBeyondCount,
-            isExpanded = uiState.isUpcomingExpanded,
-            onToggle = viewModel::toggleUpcoming,
-            onTaskTap = { viewModel.showSnoozeSheet(it) },
-        )
+            // PromoCard
+            if (!showTrialCard && plusCardsState.showPromoCard) {
+                item(key = "promo") {
+                    PlusPromoCard(
+                        onDismiss = plusVm::dismissPromoCard,
+                        onNavigateToPaywall = onNavigateToPaywall,
+                    )
+                }
+            }
 
-        if (uiState.upcomingTasks.isNotEmpty() || uiState.upcomingBeyondCount > 0) {
-            Spacer(Modifier.height(12.dp))
-        }
+            // TrialExpiryCard (D-3 / D-1)
+            if (showTrialCard) {
+                item(key = "trial") {
+                    TrialExpiryCardHost(
+                        onNavigateToPaywall = onNavigateToPaywall,
+                        viewModel = plusVm,
+                    )
+                }
+            }
 
-        if (uiState.recentTasks.isNotEmpty()) {
-            val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            // 다가오는 일정 카드 — LazyColumn 안으로 이동하여 확장 시 스크롤 가능
+            item(key = "upcoming") {
+                UpcomingCard(
+                    tasks = uiState.upcomingTasks,
+                    beyondCount = uiState.upcomingBeyondCount,
+                    isExpanded = uiState.isUpcomingExpanded,
+                    onToggle = viewModel::toggleUpcoming,
+                    onTaskTap = { viewModel.showSnoozeSheet(it) },
+                )
+            }
+
+            // 오늘의 기록 또는 빈 화면 힌트
+            if (uiState.recentTasks.isNotEmpty()) {
                 items(uiState.recentTasks, key = { it.id }) { task ->
                     RecentTaskItem(
                         task = task,
@@ -217,71 +234,45 @@ fun CaptureScreen(
                         onDelete = { viewModel.deleteTask(task.id) },
                     )
                 }
+            } else {
+                item(key = "empty") {
+                    EmptyCaptureLog(onHintTap = viewModel::onChipClick)
+                }
             }
-        } else {
-            EmptyCaptureLog(
-                modifier = Modifier.weight(1f),
-                onHintTap = viewModel::onInputChange,
+        }
+
+        val hintItems = remember {
+            listOf(
+                HintItemData("예시 보기", isActionFlag = true),
+                HintItemData("\"퇴근 전에 보고서 작성\"", isActionFlag = false),
+                HintItemData("\"내일 4시 미팅\"", isActionFlag = false),
+                HintItemData("\"퇴근하고 마트\"", isActionFlag = false)
             )
         }
 
-        // 스누즈 바텀시트
-        uiState.snoozeSheetTaskId?.let { taskId ->
-            val sheetState = rememberModalBottomSheetState()
-            val snoozeTask = (uiState.recentTasks + uiState.upcomingTasks).find { it.id == taskId }
-            if (snoozeTask != null) {
-                SnoozeBottomSheet(
-                    task = snoozeTask,
-                    sheetState = sheetState,
-                    onDismiss = viewModel::dismissSnoozeSheet,
-                    onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
-                    onComplete = { viewModel.completeTask(taskId, snoozeTask.nagCount) },
-                    onStopRecurrence = { viewModel.stopRecurrence(taskId) },
-                    onDeleteRecurrenceGroup = { viewModel.deleteRecurrenceGroup(taskId) },
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp) // 좌우 여백 미세조정
+        ) {
+            items(hintItems) { item ->
+                HintChip(
+                    item = item,
+                    onClick = {
+                        if (item.isActionFlag) {
+                            showCheatSheet = true // 첫 번째 칩 액션: 예시 다이얼로그/바텀시트 열기
+                        } else {
+                            viewModel.onChipClick(item.text.trim('"')) // 나머지 칩 액션: 따옴표 제거 후 텍스트 필드에 삽입
+                        }
+                    }
                 )
             }
         }
 
-        // 시간 재설정 바텀시트
-        uiState.rescheduleSheetTaskId?.let { taskId ->
-            DateTimePickerSheet(
-                onDismiss = viewModel::dismissRescheduleSheet,
-                onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
-            )
-        }
-
-        // 편집 다이얼로그
-        if (uiState.editingTask != null) {
-            AlertDialog(
-                onDismissRequest = viewModel::cancelEdit,
-                title = { Text("내용 수정") },
-                text = {
-                    OutlinedTextField(
-                        value = uiState.editingText,
-                        onValueChange = viewModel::onEditTextChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = false,
-                        maxLines = 4,
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = viewModel::submitEdit,
-                        enabled = uiState.editingText.isNotBlank(),
-                    ) {
-                        Text("저장")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = viewModel::cancelEdit) {
-                        Text("취소")
-                    }
-                },
-            )
-        }
-
         Spacer(Modifier.height(12.dp))
 
+        // 입력 바 — LazyColumn 밖, Column 하단에 고정
+        // weight(1f) 레이아웃의 영향을 받지 않아 항상 40dp 높이 보장
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -316,7 +307,7 @@ fun CaptureScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.CenterStart,
                         ) {
-                            if (uiState.inputText.isBlank()) {
+                            if (uiState.inputText.text.isBlank()) {
                                 Text(
                                     text = "지금 생각나는 것을 툭 던지세요!",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -332,11 +323,11 @@ fun CaptureScreen(
             Surface(
                 modifier = Modifier.size(40.dp),
                 shape = CircleShape,
-                color = colors.accent.copy(alpha = if (uiState.inputText.isNotBlank()) 1f else 0.4f),
+                color = colors.accent.copy(alpha = if (uiState.inputText.text.isNotBlank()) 1f else 0.4f),
             ) {
                 IconButton(
                     onClick = viewModel::onSubmit,
-                    enabled = uiState.inputText.isNotBlank(),
+                    enabled = uiState.inputText.text.isNotBlank(),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
@@ -349,6 +340,72 @@ fun CaptureScreen(
         }
 
         Spacer(Modifier.height(8.dp))
+    }
+
+    // 오버레이: 스누즈 바텀시트
+    uiState.snoozeSheetTaskId?.let { taskId ->
+        val sheetState = rememberModalBottomSheetState()
+        val snoozeTask = (uiState.recentTasks + uiState.upcomingTasks).find { it.id == taskId }
+        if (snoozeTask != null) {
+            SnoozeBottomSheet(
+                task = snoozeTask,
+                sheetState = sheetState,
+                onDismiss = viewModel::dismissSnoozeSheet,
+                onSnooze = { minutes -> viewModel.snoozeTask(taskId, minutes) },
+                onComplete = { viewModel.completeTask(taskId, snoozeTask.nagCount) },
+                onStopRecurrence = { viewModel.stopRecurrence(taskId) },
+                onDeleteRecurrenceGroup = { viewModel.deleteRecurrenceGroup(taskId) },
+            )
+        }
+    }
+
+    // 오버레이: 시간 재설정 바텀시트
+    uiState.rescheduleSheetTaskId?.let { taskId ->
+        DateTimePickerSheet(
+            onDismiss = viewModel::dismissRescheduleSheet,
+            onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
+        )
+    }
+
+    // 오버레이: 편집 다이얼로그
+    if (uiState.editingTask != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelEdit,
+            title = { Text("내용 수정") },
+            text = {
+                OutlinedTextField(
+                    value = uiState.editingText,
+                    onValueChange = viewModel::onEditTextChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = false,
+                    maxLines = 4,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = viewModel::submitEdit,
+                    enabled = uiState.editingText.isNotBlank(),
+                ) {
+                    Text("저장")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelEdit) {
+                    Text("취소")
+                }
+            },
+        )
+    }
+
+    // 오버레이: 치트시트
+    if (showCheatSheet) {
+        CheatSheetBottomSheet(
+            onDismiss = { showCheatSheet = false },
+            onPickExample = { text ->
+                viewModel.onChipClick(text)
+                showCheatSheet = false
+            },
+        )
     }
 
     SnackbarHost(

@@ -280,7 +280,7 @@ private fun InputContent() {
         rows = listOf(
             Triple("내일 3시 치과", "내일 15:00", false),
             Triple("퇴근하고 마트", "퇴근 시간", false),
-            Triple("점심쯤 약 먹기", "점심 시간", true),
+            Triple("점심에 약 먹기", "점심 시간", true),
             Triple("다이소 가기", "📥 나중에", false),
         ),
     )

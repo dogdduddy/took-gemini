@@ -10,7 +10,7 @@ class ShouldShowConsentPromptUseCase @Inject constructor(
     private val taskRepository: TaskRepository,
 ) {
     companion object {
-        private const val MIN_TASK_COUNT_THRESHOLD = 5
+        private const val MIN_TASK_COUNT_THRESHOLD = 15
         private const val RE_PROMPT_INTERVAL_MS = 14L * 24 * 60 * 60 * 1000
     }
 

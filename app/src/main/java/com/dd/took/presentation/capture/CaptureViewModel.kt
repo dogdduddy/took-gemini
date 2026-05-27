@@ -1,5 +1,7 @@
 package com.dd.took.presentation.capture
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dd.took.data.local.UserPreferences
@@ -70,15 +72,27 @@ class CaptureViewModel @Inject constructor(
         }
     }
 
-    fun onInputChange(text: String) {
-        _uiState.update { it.copy(inputText = text) }
+    fun onInputChange(newValue: TextFieldValue) {
+        _uiState.update { it.copy(inputText = newValue) }
+    }
+
+    // 칩을 눌러 텍스트를 주입할 때 호출됨
+    fun onChipClick(text: String) {
+        _uiState.update {
+            it.copy(
+                inputText = TextFieldValue(
+                    text = text,
+                    selection = TextRange(text.length) // 핵심: 커서를 텍스트 맨 끝으로 배치
+                )
+            )
+        }
     }
 
     fun onSubmit() {
-        val text = _uiState.value.inputText.trim()
+        val text = _uiState.value.inputText.text.trim()
         if (text.isBlank()) return
 
-        _uiState.update { it.copy(inputText = "", isLoading = true) }
+        _uiState.update { it.copy(inputText = TextFieldValue(""), isLoading = true) }
 
         viewModelScope.launch {
             val previewResult = captureTaskUseCase.preview(text)
