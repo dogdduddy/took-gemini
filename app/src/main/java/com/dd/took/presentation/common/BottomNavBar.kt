@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -99,7 +100,7 @@ fun BottomNavBar(
                     selectedTextColor = colors.accent,
                     unselectedIconColor = colors.textMuted,
                     unselectedTextColor = colors.textMuted,
-                    indicatorColor = colors.accentLight,
+                    indicatorColor = Color.Transparent,
                 ),
             )
         }
