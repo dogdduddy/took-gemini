@@ -244,7 +244,7 @@ fun CaptureScreen(
         val hintItems = remember {
             listOf(
                 HintItemData("예시 보기", isActionFlag = true),
-                HintItemData("\"퇴근 전에 보고서 작성\"", isActionFlag = false),
+                HintItemData("\"출근하면 보고서 작성\"", isActionFlag = false),
                 HintItemData("\"내일 4시 미팅\"", isActionFlag = false),
                 HintItemData("\"퇴근하고 마트\"", isActionFlag = false)
             )
