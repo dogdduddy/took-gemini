@@ -399,7 +399,13 @@ fun CaptureScreen(
 
     // 오버레이: 치트시트
     if (showCheatSheet) {
-        // TODO: CheatSheetBottomSheet
+        CheatSheetBottomSheet(
+            onDismiss = { showCheatSheet = false },
+            onPickExample = { text ->
+                viewModel.onChipClick(text)
+                showCheatSheet = false
+            },
+        )
     }
 
     SnackbarHost(
