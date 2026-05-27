@@ -67,9 +67,11 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.ui.graphics.Color
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
+import com.dd.took.presentation.plus.LockedSettingModal
 
 private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 
@@ -77,6 +79,8 @@ private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
+    onNavigateToPaywall: () -> Unit = {},
+    onNavigateToHelp: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -148,7 +152,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("빠른 캡처") {
+        SettingsSection("빠른 일정 등록") {
             SettingsToggleRow(
                 label = "알림에서 바로 입력",
                 description = if (!hasNotificationPermission) {
@@ -175,7 +179,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("보관함 알림") {
+        SettingsSection("'나중에' 알림") {
             SettingsRow(
                 label = "알림 시각",
                 value = "%02d:%02d".format(
@@ -215,47 +219,59 @@ fun SettingsScreen(
             )
             SettingsRow(
                 label = "통근 시간",
-                value = uiState.lifeSchedule.commuteMinutes
-                    .takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
+                value = if (uiState.isPremium) {
+                    uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { "${it}분" } ?: "미설정"
+                } else {
+                    "Plus"
+                },
                 premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showCommuteInput else viewModel::showPremiumDialog,
+                onClick = if (uiState.isPremium) viewModel::showCommuteInput
+                          else { { viewModel.showLockedModal("통근 시간") } },
             )
             SettingsRow(
-                label = "점심 시간",
-                value = "%02d:%02d".format(
-                    uiState.lifeSchedule.lunchHour,
-                    uiState.lifeSchedule.lunchMinute,
-                ),
+                label = "점심 시각",
+                value = if (uiState.isPremium) {
+                    "%02d:%02d".format(uiState.lifeSchedule.lunchHour, uiState.lifeSchedule.lunchMinute)
+                } else {
+                    "Plus"
+                },
                 premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showLunchPicker else viewModel::showPremiumDialog,
+                onClick = if (uiState.isPremium) viewModel::showLunchPicker
+                          else { { viewModel.showLockedModal("점심 시각") } },
             )
             SettingsRow(
-                label = "저녁 시간",
-                value = "%02d:%02d".format(
-                    uiState.lifeSchedule.dinnerHour,
-                    uiState.lifeSchedule.dinnerMinute,
-                ),
+                label = "저녁 시각",
+                value = if (uiState.isPremium) {
+                    "%02d:%02d".format(uiState.lifeSchedule.dinnerHour, uiState.lifeSchedule.dinnerMinute)
+                } else {
+                    "Plus"
+                },
                 premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showDinnerPicker else viewModel::showPremiumDialog,
+                onClick = if (uiState.isPremium) viewModel::showDinnerPicker
+                          else { { viewModel.showLockedModal("저녁 시각") } },
             )
             SettingsRow(
                 label = "기상 시각",
-                value = "%02d:%02d".format(
-                    uiState.lifeSchedule.wakeUpHour,
-                    uiState.lifeSchedule.wakeUpMinute,
-                ),
+                value = if (uiState.isPremium) {
+                    "%02d:%02d".format(uiState.lifeSchedule.wakeUpHour, uiState.lifeSchedule.wakeUpMinute)
+                } else {
+                    "Plus"
+                },
                 premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showWakeUpPicker else viewModel::showPremiumDialog,
+                onClick = if (uiState.isPremium) viewModel::showWakeUpPicker
+                          else { { viewModel.showLockedModal("기상 시각") } },
             )
             SettingsRow(
                 label = "취침 시각",
-                value = "%02d:%02d".format(
-                    uiState.lifeSchedule.bedtimeHour,
-                    uiState.lifeSchedule.bedtimeMinute,
-                ),
+                value = if (uiState.isPremium) {
+                    "%02d:%02d".format(uiState.lifeSchedule.bedtimeHour, uiState.lifeSchedule.bedtimeMinute)
+                } else {
+                    "Plus"
+                },
                 premium = !uiState.isPremium,
                 last = true,
-                onClick = if (uiState.isPremium) viewModel::showBedtimePicker else viewModel::showPremiumDialog,
+                onClick = if (uiState.isPremium) viewModel::showBedtimePicker
+                          else { { viewModel.showLockedModal("취침 시각") } },
             )
         }
 
@@ -292,6 +308,15 @@ fun SettingsScreen(
             )
         }
 
+        SettingsSection("지원") {
+            SettingsRow(
+                label = "자주 묻는 질문",
+                value = "",
+                last = true,
+                onClick = onNavigateToHelp,
+            )
+        }
+
         Spacer(Modifier.height(32.dp))
     }
 
@@ -303,7 +328,7 @@ fun SettingsScreen(
         )
         AlertDialog(
             onDismissRequest = viewModel::hideNightReviewPicker,
-            title = { Text("나이트 리뷰 시각") },
+            title = { Text("'나중에' 알림 시각'") },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
@@ -421,53 +446,35 @@ fun SettingsScreen(
         )
     }
 
-    // 프리미엄 안내 다이얼로그
-    if (uiState.showPremiumDialog) {
-        AlertDialog(
-            onDismissRequest = viewModel::hidePremiumDialog,
-            title = { Text("프리미엄 기능") },
-            text = {
-                Column {
-                    Text(
-                        "생활 패턴을 더 세밀하게 설정하면,\n" +
-                            "'퇴근길에 다이소'와 '집 가서 운동'을 구분할 수 있어요."
-                    )
-                    val message = when {
-                        uiState.isDebugPremiumUnlock -> "디버그 빌드: 프리미엄 활성화됨"
-                        uiState.premiumMessage != null -> uiState.premiumMessage
-                        else -> null
-                    }
-                    if (message != null) {
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = message,
-                            color = if (uiState.isDebugPremiumUnlock) {
-                                MaterialTheme.colorScheme.secondary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                if (!uiState.isDebugPremiumUnlock) {
-                    TextButton(
-                        enabled = !uiState.isPurchaseInProgress,
-                        onClick = {
-                            context.findActivity()?.let(viewModel::launchPremiumPurchase)
-                        },
-                    ) {
-                        Text(if (uiState.isPurchaseInProgress) "연결 중" else "구독 시작")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::hidePremiumDialog) { Text("나중에") }
-            },
-        )
+    // 잠긴 설정 모달 (LockedSettingModal 바텀시트)
+    uiState.lockedSettingName?.let { name ->
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val (inputExample, convertedExample) = getExampleForSetting(name)
+        ModalBottomSheet(
+            onDismissRequest = viewModel::hideLockedModal,
+            sheetState = sheetState,
+        ) {
+            LockedSettingModal(
+                settingName = name,
+                inputExample = inputExample,
+                convertedExample = convertedExample,
+                onNavigateToPaywall = {
+                    viewModel.hideLockedModal()
+                    onNavigateToPaywall()
+                },
+                onDismiss = viewModel::hideLockedModal,
+            )
+        }
     }
+}
+
+private fun getExampleForSetting(name: String): Pair<String, String> = when (name) {
+    "통근 시간" -> "출근하고 30분 뒤 약 먹기" to "오전 9시30분"
+    "점심 시각" -> "점심쯤 약 먹기" to "오후 12시 30분"
+    "저녁 시각" -> "저녁 먹고 산책" to "오후 7시 30분"
+    "기상 시각" -> "일어나서 영양제" to "오전 8시"
+    "취침 시각" -> "자기 전에 약 먹기" to "오후 11시"
+    else -> "" to ""
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -669,10 +676,12 @@ private fun SettingsRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val amber = Color(0xFFD97706)
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (premium) colors.textMuted else colors.textSec,
+                    color = if (premium) amber else colors.textSec,
+                    fontWeight = if (premium) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 if (onClick != null) {
                     Icon(

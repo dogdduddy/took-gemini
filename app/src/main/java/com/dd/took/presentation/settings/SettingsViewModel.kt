@@ -41,7 +41,7 @@ data class SettingsUiState(
     val showDinnerPicker: Boolean = false,
     val showWakeUpPicker: Boolean = false,
     val showBedtimePicker: Boolean = false,
-    val showPremiumDialog: Boolean = false,
+    val lockedSettingName: String? = null,
 )
 
 @HiltViewModel
@@ -251,8 +251,8 @@ class SettingsViewModel @Inject constructor(
     fun hideWakeUpPicker() = _uiState.update { it.copy(showWakeUpPicker = false) }
     fun showBedtimePicker() = _uiState.update { it.copy(showBedtimePicker = true) }
     fun hideBedtimePicker() = _uiState.update { it.copy(showBedtimePicker = false) }
-    fun showPremiumDialog() = _uiState.update { it.copy(showPremiumDialog = true) }
-    fun hidePremiumDialog() = _uiState.update { it.copy(showPremiumDialog = false, premiumMessage = null) }
+    fun showLockedModal(settingName: String) = _uiState.update { it.copy(lockedSettingName = settingName) }
+    fun hideLockedModal() = _uiState.update { it.copy(lockedSettingName = null) }
 
     fun launchPremiumPurchase(activity: Activity) {
         if (BuildConfig.PREMIUM_DEBUG_UNLOCK) return
@@ -281,7 +281,6 @@ class SettingsViewModel @Inject constructor(
                 it.copy(
                     isPurchaseInProgress = false,
                     premiumMessage = message,
-                    showPremiumDialog = result.responseCode != BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED,
                 )
             }
         }

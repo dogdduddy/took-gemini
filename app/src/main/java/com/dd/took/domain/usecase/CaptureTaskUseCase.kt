@@ -4,16 +4,21 @@ import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.ParserType
+import com.dd.took.domain.model.PlusUsageEventType
 import com.dd.took.domain.repository.LlmParserRepository
 import com.dd.took.domain.repository.ParserAnalyticsRepository
+import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.tookparser.CalendarContextResolver
+import com.dd.tookparser.LifeSegment
 import com.dd.tookparser.LifeSegmentResolver
+import com.dd.tookparser.PlusFeature
 import com.dd.tookparser.RecurrenceRule
 import com.dd.tookparser.RecurrenceType
 import com.dd.tookparser.TimeParseResult
 import com.dd.tookparser.TimeParser
+import com.dd.tookparser.triggeredPlusFeatures
 import java.util.UUID
 import kotlinx.datetime.DayOfWeek
 import javax.inject.Inject
@@ -27,15 +32,49 @@ class CaptureTaskUseCase @Inject constructor(
     private val premiumEntitlementRepository: PremiumEntitlementRepository,
     private val calendarProviderClient: CalendarProviderClient,
     private val parserAnalyticsRepository: ParserAnalyticsRepository,
+    private val plusSubscriptionRepository: PlusSubscriptionRepository,
 ) {
-    suspend operator fun invoke(rawInput: String): CaptureResult {
+    /**
+     * 입력을 파싱만 하고 결과를 반환. 저장은 commit()에서 처리.
+     * 무료 유저의 Plus 트리거를 ViewModel이 감지하고 바텀시트를 띄울 수 있도록 한다.
+     */
+    suspend fun preview(rawInput: String): PreviewResult {
+        val trimmed = rawInput.trim()
+        if (trimmed.isBlank()) return PreviewResult.Empty
+
+        val schedule = userPreferences.getLifeScheduleSync()
+        val isPremium = premiumEntitlementRepository.isPremiumNow()
+
+        val segmentResolver = LifeSegmentResolver(schedule, isPremium)
+        val calendarResolver = if (isPremium) {
+            CalendarContextResolver(calendarProviderClient::findNearestEventByKeywords)
+        } else null
+
+        val parseResult = timeParser.parse(trimmed, segmentResolver, calendarResolver)
+
+        return PreviewResult.Parsed(
+            rawInput = trimmed,
+            parseResult = parseResult,
+            isPremium = isPremium,
+            triggeredPlusFeatures = parseResult.triggeredPlusFeatures(),
+        )
+    }
+
+    /**
+     * 실제 저장.
+     * usePremiumOverride=true: 무료 유저가 "한 번 써보기"로 진행할 때.
+     */
+    suspend fun commit(
+        rawInput: String,
+        usePremiumOverride: Boolean = false,
+    ): CaptureResult {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return CaptureResult.Empty
 
         val startTime = System.currentTimeMillis()
 
         val schedule = userPreferences.getLifeScheduleSync()
-        val isPremium = premiumEntitlementRepository.isPremiumNow()
+        val isPremium = premiumEntitlementRepository.isPremiumNow() || usePremiumOverride
         val segmentResolver = LifeSegmentResolver(schedule, isPremium)
 
         val calendarResolver = if (isPremium) {
@@ -44,9 +83,13 @@ class CaptureTaskUseCase @Inject constructor(
 
         var parseResult: TimeParseResult = timeParser.parse(trimmed, segmentResolver, calendarResolver)
         var parserUsed = ParserType.LOCAL
+        // NeedsFallback에서 감지된 features를 누적: 폴백 후 덮어쓰이지 않도록
+        var accumulatedPlusFeatures: Set<PlusFeature> = parseResult.triggeredPlusFeatures()
 
         if (parseResult is TimeParseResult.NeedsFallback) {
-            val fallbackHint = (parseResult as TimeParseResult.NeedsFallback).hint
+            val needsFallbackResult = parseResult as TimeParseResult.NeedsFallback
+            val fallbackHint = needsFallbackResult.hint
+            accumulatedPlusFeatures = needsFallbackResult.triggeredPlusFeatures
             logEventUseCase { ts, sid ->
                 LogEvent.ParseFailure(
                     timestamp = ts,
@@ -58,15 +101,19 @@ class CaptureTaskUseCase @Inject constructor(
             parserAnalyticsRepository.logParseFailure(
                 rawInput = trimmed,
                 failureReason = "needs_fallback",
-                matchedHint = fallbackHint?.toString(),
+                matchedHint = fallbackHint.toString(),
             )
             parseResult = llmParserRepository.parseFallback(trimmed, fallbackHint)
             parserUsed = ParserType.LLM_FALLBACK
+            // 폴백 결과의 features도 누적
+            accumulatedPlusFeatures = accumulatedPlusFeatures + parseResult.triggeredPlusFeatures()
         }
 
         val parseDuration = System.currentTimeMillis() - startTime
 
-        val hasCalendarTrigger = !isPremium && containsCalendarTrigger(trimmed)
+        // 캘린더 트리거: 파서가 감지한 CALENDAR_CONTEXT feature로 판단
+        val hasCalendarTrigger = !isPremium &&
+            accumulatedPlusFeatures.contains(PlusFeature.CALENDAR_CONTEXT)
 
         val detectedRule = (parseResult as? TimeParseResult.Scheduled)?.recurrenceRule
         val effectiveRule = if (detectedRule != null && !isPremium) null else detectedRule
@@ -161,7 +208,7 @@ class CaptureTaskUseCase @Inject constructor(
                 parserAnalyticsRepository.logParseFailure(
                     rawInput = trimmed,
                     failureReason = "llm_also_failed",
-                    matchedHint = pr.hint?.toString(),
+                    matchedHint = pr.hint.toString(),
                 )
                 CaptureResult.Buffered(id, pr.title)
             }
@@ -191,13 +238,72 @@ class CaptureTaskUseCase @Inject constructor(
             )
         }
 
+        // Plus 사용량 이벤트 기록 (프리미엄 사용자만)
+        if (isPremium) {
+            recordPlusUsageEvents(
+                result = result,
+                effectiveRule = effectiveRule,
+                triggeredPlusFeatures = accumulatedPlusFeatures,
+                matchedSegment = (parseResult as? TimeParseResult.Scheduled)?.matchedSegment,
+            )
+        }
+
         return result
     }
 
-    private fun containsCalendarTrigger(input: String): Boolean {
-        val triggers = listOf("전에", "끝나고", "끝나면", "후에", "다녀와서", "다녀오고")
-        val contexts = listOf("회의", "미팅", "치과", "병원", "면접", "수업", "학원", "만나기", "가기")
-        return triggers.any { input.contains(it) } && contexts.any { input.contains(it) }
+    /** 하위 호환: 기존 invoke()는 commit으로 위임 */
+    suspend operator fun invoke(rawInput: String): CaptureResult = commit(rawInput)
+
+    private suspend fun recordPlusUsageEvents(
+        result: CaptureResult,
+        effectiveRule: RecurrenceRule?,
+        triggeredPlusFeatures: Set<PlusFeature>,
+        matchedSegment: LifeSegment?,
+    ) {
+        when (result) {
+            is CaptureResult.Scheduled, is CaptureResult.CompletedScheduled -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_SUCCESS,
+                )
+                if (effectiveRule != null) {
+                    plusSubscriptionRepository.recordPlusUsageEvent(
+                        type = PlusUsageEventType.RECURRING_EVENT_ADDED,
+                    )
+                } else if (triggeredPlusFeatures.contains(PlusFeature.LIFESTYLE_SEGMENT)) {
+                    val scheduledAt = when (result) {
+                        is CaptureResult.Scheduled -> result.scheduledAt
+                        is CaptureResult.CompletedScheduled -> result.scheduledAt
+                        else -> null
+                    }
+                    plusSubscriptionRepository.recordPlusUsageEvent(
+                        type = PlusUsageEventType.LIFESTYLE_KEYWORD_CONVERTED,
+                        expression = matchedSegment?.triggerPatterns?.firstOrNull(),
+                        mappedTime = scheduledAt?.let { formatScheduledTime(it) },
+                    )
+                }
+            }
+            is CaptureResult.ScheduledRecurring -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_SUCCESS,
+                )
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.RECURRING_EVENT_ADDED,
+                )
+            }
+            is CaptureResult.Buffered, is CaptureResult.BufferedWithCalendarHint -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_FAIL,
+                )
+            }
+            else -> Unit
+        }
+    }
+
+    private fun formatScheduledTime(millis: Long): String {
+        val formatter = java.time.format.DateTimeFormatter.ofPattern("M/d HH:mm")
+        return java.time.Instant.ofEpochMilli(millis)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(formatter)
     }
 
     private fun describeRecurrence(rule: RecurrenceRule): String {

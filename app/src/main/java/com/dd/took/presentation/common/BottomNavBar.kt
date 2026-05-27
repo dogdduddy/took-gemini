@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,8 +36,8 @@ private data class NavItem(
 )
 
 private val navItems = listOf(
-    NavItem(Screen.Capture, "캡처", Icons.Default.AddCircleOutline),
-    NavItem(Screen.Buffer, "보관함", Icons.Default.Inbox),
+    NavItem(Screen.Capture, "일정", Icons.Default.AddCircleOutline),
+    NavItem(Screen.Buffer, "나중에", Icons.Default.Inbox),
     NavItem(Screen.Settings, "설정", Icons.Default.Settings),
 )
 
@@ -99,7 +100,7 @@ fun BottomNavBar(
                     selectedTextColor = colors.accent,
                     unselectedIconColor = colors.textMuted,
                     unselectedTextColor = colors.textMuted,
-                    indicatorColor = colors.accentLight,
+                    indicatorColor = Color.Transparent,
                 ),
             )
         }

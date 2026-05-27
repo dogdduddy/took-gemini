@@ -8,8 +8,10 @@ import com.dd.took.data.remote.calendar.CalendarApiClient
 import com.dd.took.di.ApplicationScope
 import com.dd.took.domain.model.CalendarSyncStatus
 import com.dd.took.domain.model.ParserType
+import com.dd.took.domain.model.PlusUsageEventType
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.notification.NagScheduler
 import com.dd.tookparser.RecurrenceCalculator
@@ -32,6 +34,7 @@ class TaskRepositoryImpl @Inject constructor(
     private val calendarApiClient: CalendarApiClient,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val externalScope: CoroutineScope,
+    private val plusSubscriptionRepository: PlusSubscriptionRepository,
 ) : TaskRepository {
 
     override suspend fun saveBuffered(
@@ -264,6 +267,11 @@ class TaskRepositoryImpl @Inject constructor(
         try {
             val eventId = calendarApiClient.createEvent(title, scheduledAt)
             taskDao.updateCalendarSync(taskId, eventId, CalendarSyncStatus.SYNCED.name)
+            runCatching {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.CALENDAR_SYNCED,
+                )
+            }
         } catch (e: Exception) {
             taskDao.updateCalendarSync(taskId, null, CalendarSyncStatus.FAILED.name)
         }
