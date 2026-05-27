@@ -24,6 +24,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.dd.took.data.local.TookDatabase
 import com.dd.took.presentation.MainActivity
+import com.dd.took.presentation.common.theme.LocalTookColors
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -58,6 +59,8 @@ class TookWidget : GlanceAppWidget() {
 
 @Composable
 private fun WidgetContent(bufferCount: Int, context: Context) {
+    val colors = LocalTookColors.current
+
     val captureIntent = Intent(context, MainActivity::class.java).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
@@ -65,7 +68,7 @@ private fun WidgetContent(bufferCount: Int, context: Context) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(Color(0xFFE94057))
+            .background(colors.accent)
             .clickable(actionStartActivity(captureIntent)),
         contentAlignment = Alignment.Center,
     ) {
