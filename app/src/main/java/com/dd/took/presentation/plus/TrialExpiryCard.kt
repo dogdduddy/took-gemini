@@ -123,7 +123,7 @@ fun TrialD3Card(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "\"퇴근하고\", \"점심쯤\" 같은 입력을\n본인 시간에 맞춰 변환한 횟수에요.",
+            text = "\"퇴근하고\", \"점심에\" 같은 입력을\n본인 시간에 맞춰 변환한 횟수에요.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSec,
             lineHeight = 18.sp,

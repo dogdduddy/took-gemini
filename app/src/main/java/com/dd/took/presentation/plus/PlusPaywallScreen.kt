@@ -123,7 +123,7 @@ fun PlusPaywallScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "\"퇴근하고\", \"점심쯤\", \"매주 월요일\"\n같은 말도 그대로 인식해 알림을 잡아드려요.",
+                    text = "\"퇴근하고\", \"점심엦\", \"매주 월요일\"\n같은 말도 그대로 인식해 알림을 잡아드려요.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSec,
                     lineHeight = 22.sp,
@@ -367,7 +367,7 @@ private fun PlusCard(
 
         // 기능 리스트
         FeatureRow("무료 기능 전체", enabled = true, isMuted = true, colors = colors)
-        FeatureRow("\"퇴근하고\", \"점심쯤\" 무제한", enabled = true, colors = colors)
+        FeatureRow("\"퇴근하고\", \"점심에\" 무제한", enabled = true, colors = colors)
         FeatureRow("\"매주 월요일\", \"격주\" 반복 인식", enabled = true, colors = colors)
         FeatureRow("생활 패턴 7개 (퇴근, 점심, 취침...)", enabled = true, colors = colors)
         FeatureRow("Google 캘린더 양방향 동기화", enabled = true, colors = colors)
