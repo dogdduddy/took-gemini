@@ -73,6 +73,10 @@ android {
             buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))
             signingConfig = signingConfigs.getByName("release")
+
+//            applicationIdSuffix = ".express"
+//            versionNameSuffix = "-express"
+//            resValue("string", "app_name", "Took.express")
         }
     }
 
