@@ -105,7 +105,7 @@ private fun EmptyBufferView(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "보관함이 비었어요!",
+            text = "나중에 처리할 게 없어요",
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))

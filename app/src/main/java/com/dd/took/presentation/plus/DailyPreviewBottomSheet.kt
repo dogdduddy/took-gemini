@@ -126,7 +126,7 @@ fun DailyPreviewBottomSheet(
                 onClick = onSaveToBuffer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(text = "보관함에 둘게요", color = colors.textSec)
+                Text(text = "나중에로 옮길게요", color = colors.textSec)
             }
         } else {
             // 초과 모드
@@ -171,7 +171,7 @@ fun DailyPreviewBottomSheet(
                 onClick = onSaveToBuffer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(text = "보관함에 둘게요", color = colors.textSec)
+                Text(text = "나중에로 옮길게요", color = colors.textSec)
             }
         }
 

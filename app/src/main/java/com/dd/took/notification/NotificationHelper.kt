@@ -50,7 +50,7 @@ object NotificationHelper {
             "나이트 리뷰",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "버퍼에 쌓인 태스크 확인 알림"
+            description = "'나중에'에 쌓인 태스크 확인 알림"
         }
 
         val quickCaptureChannel = NotificationChannel(
@@ -103,7 +103,7 @@ object NotificationHelper {
                 builder.setContentText("몇 번이나 미뤘어요. 나중에 처리할까요?")
                 builder.addAction(
                     android.R.drawable.ic_menu_agenda,
-                    "버퍼로 이동",
+                    "나중에로 옮기기",
                     makeBufferMovePendingIntent(context, taskId),
                 )
                 builder.addAction(
@@ -233,7 +233,7 @@ object NotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_REVIEW)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("버퍼에 ${bufferCount}개 항목이 있어요")
+            .setContentTitle("나중에 ${bufferCount}개 항목이 있어요")
             .setContentText("탭하여 확인하세요")
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

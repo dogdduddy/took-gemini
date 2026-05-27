@@ -80,7 +80,7 @@ private fun WidgetContent(bufferCount: Int, context: Context) {
             )
             if (bufferCount > 0) {
                 Text(
-                    text = "버퍼",
+                    text = "나중에",
                     style = TextStyle(
                         fontSize = 11.sp,
                         color = androidx.glance.unit.ColorProvider(Color.White.copy(alpha = 0.8f)),

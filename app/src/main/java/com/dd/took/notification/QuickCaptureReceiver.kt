@@ -41,11 +41,11 @@ class QuickCaptureReceiver : BroadcastReceiver() {
                 val feedback = when (result) {
                     is CaptureResult.Scheduled -> "\"${result.title}\" 등록됨"
                     is CaptureResult.CompletedScheduled -> "\"${result.title}\" 등록됨 (과거)"
-                    is CaptureResult.Buffered -> "\"${result.title}\" 버퍼에 저장"
+                    is CaptureResult.Buffered -> "\"${result.title}\" 나중에로 옮겼어요"
                     is CaptureResult.ScheduledRecurring -> "\"${result.title}\" 반복 등록됨"
                     is CaptureResult.ScheduledWithPremiumHint -> "\"${result.title}\" 등록됨"
-                    is CaptureResult.BufferedWithCalendarHint -> "\"${result.title}\" 버퍼에 저장"
-                    is CaptureResult.BufferedWithPremiumCalendarHint -> "\"${result.title}\" 버퍼에 저장"
+                    is CaptureResult.BufferedWithCalendarHint -> "\"${result.title}\" 나중에로 옮겼어요"
+                    is CaptureResult.BufferedWithPremiumCalendarHint -> "\"${result.title}\" 나중에로 옮겼어요"
                     is CaptureResult.Empty -> "입력이 비어있어요"
                 }
 

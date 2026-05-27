@@ -151,7 +151,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("빠른 캡처") {
+        SettingsSection("빠른 일정 등록") {
             SettingsToggleRow(
                 label = "알림에서 바로 입력",
                 description = if (!hasNotificationPermission) {
@@ -178,7 +178,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("보관함 알림") {
+        SettingsSection("'나중에' 알림") {
             SettingsRow(
                 label = "알림 시각",
                 value = "%02d:%02d".format(

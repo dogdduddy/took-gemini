@@ -35,8 +35,8 @@ private data class NavItem(
 )
 
 private val navItems = listOf(
-    NavItem(Screen.Capture, "캡처", Icons.Default.AddCircleOutline),
-    NavItem(Screen.Buffer, "보관함", Icons.Default.Inbox),
+    NavItem(Screen.Capture, "일정", Icons.Default.AddCircleOutline),
+    NavItem(Screen.Buffer, "나중에", Icons.Default.Inbox),
     NavItem(Screen.Settings, "설정", Icons.Default.Settings),
 )
 

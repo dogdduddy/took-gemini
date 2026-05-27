@@ -4,18 +4,18 @@
     <string name="widget_label">Took 위젯</string>
 
     <!-- Navigation -->
-    <string name="nav_capture">캡처</string>
-    <string name="nav_buffer">버퍼</string>
+    <string name="nav_capture">일정</string>
+    <string name="nav_buffer">나중에</string>
     <string name="nav_settings">설정</string>
 
     <!-- Capture Screen -->
     <string name="capture_hint">지금 머릿속에 있는 것을 입력하세요…</string>
-    <string name="capture_recent_title">오늘의 캡처</string>
+    <string name="capture_recent_title">오늘의 일정</string>
     <string name="capture_feedback_scheduled">✅ %1$s — %2$s</string>
-    <string name="capture_feedback_buffered">📋 %1$s — 버퍼에 저장</string>
+    <string name="capture_feedback_buffered">📋 %1$s — 나중에로 옮겼어요</string>
 
     <!-- Buffer Screen -->
-    <string name="buffer_empty_title">버퍼가 비었어요!</string>
+    <string name="buffer_empty_title">나중에 처리할 게 없어요</string>
     <string name="buffer_empty_subtitle">새로운 것을 캡처해보세요</string>
     <string name="buffer_action_schedule">시간 선택</string>
     <string name="buffer_action_tomorrow">내일 10시</string>
@@ -47,11 +47,11 @@
     <string name="notification_channel_nag_name">집요한 알림</string>
     <string name="notification_channel_nag_desc">예약된 태스크가 완료될 때까지 반복 알림</string>
     <string name="notification_channel_review_name">나이트 리뷰</string>
-    <string name="notification_channel_review_desc">버퍼에 쌓인 태스크 확인 알림</string>
+    <string name="notification_channel_review_desc">\'나중에\'에 쌓인 태스크 확인 알림</string>
     <string name="notification_complete_action">완료</string>
     <string name="notification_nag_title">%1$s</string>
     <string name="notification_nag_text">완료 버튼을 눌러 처리하세요</string>
-    <string name="notification_review_title">버퍼에 %1$d개 항목이 있어요</string>
+    <string name="notification_review_title">나중에 %1$d개 항목이 있어요</string>
     <string name="notification_review_text">탭하여 확인하세요</string>
 
     <!-- Widget -->

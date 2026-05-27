@@ -254,7 +254,7 @@ private fun FreeCard(colors: TookColors) {
             )
         }
         Spacer(Modifier.height(14.dp))
-        FeatureRow("한 줄 캡처 · 보관함", enabled = true, colors = colors)
+        FeatureRow("한 줄 캡처 · 나중에", enabled = true, colors = colors)
         FeatureRow("\"내일 3시\", \"오후 5시\" 시간 인식", enabled = true, colors = colors)
         FeatureRow(
             text = "생활 키워드",

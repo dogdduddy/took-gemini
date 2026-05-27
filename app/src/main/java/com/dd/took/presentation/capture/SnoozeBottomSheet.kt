@@ -75,7 +75,7 @@ fun SnoozeBottomSheet(
                             onClick = { onSnooze(-1) }, // -1 = 버퍼로 이동 신호
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("버퍼로 이동")
+                            Text("나중에로 옮기기")
                         }
                         FilledTonalButton(
                             onClick = onDismiss,
