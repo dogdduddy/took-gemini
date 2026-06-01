@@ -71,16 +71,11 @@ private val sections = listOf(
     // 캘린더 연동 및 확장 기능
     SectionDef("calendar_connect", "📅", "캘린더 연동이 안 돼요"),
     SectionDef("calendar_other", "📆", "구글 캘린더 말고 다른 캘린더는 안 되나요?"),
-    SectionDef("repeat", "🔁", "반복 일정을 만들고 싶어요", isPlus = true),
+    SectionDef("repeat", "🔁", "반복 일정을 만들고 싶어요"),
     SectionDef("widget", "📱", "위젯을 추가하면 뭐가 좋나요?"),
-    // 구독|결제
-    SectionDef("plus_pricing", "💎", "Took Plus는 얼마예요?"),
-    SectionDef("free_trial", "🎁", "7일 무료 체험은 어떻게 시작해요?"),
-    SectionDef("beta_lifetime", "♾️", "베타 가격이 영구히 유지된다는 게 무슨 뜻이에요?"),
-    SectionDef("resubscribe", "🔄", "구독을 해지했다가 다시 가입하면 가격은 어떻게 되나요?"),
-    SectionDef("refund", "💸", "Plus를 결제했는데 환불받고 싶어요"),
     // 기타
     SectionDef("anon_data", "🔐", "익명 데이터 수집은 뭔가요?"),
+    SectionDef("donation", "☕", "후원하면 뭔가 혜택이 있나요?"),
 )
 
 // ─── 메인 화면 ───────────────────────────────────────────────────────────────
@@ -253,6 +248,7 @@ private fun SectionContent(id: String, context: Context) {
         "refund" -> RefundContent()
         // 기타
         "anon_data" -> AnonDataContent()
+        "donation" -> DonationContent()
     }
 }
 
@@ -280,7 +276,7 @@ private fun InputContent() {
         rows = listOf(
             Triple("내일 3시 치과", "내일 15:00", false),
             Triple("퇴근하고 마트", "퇴근 시간", false),
-            Triple("점심에 약 먹기", "점심 시간", true),
+            Triple("점심에 약 먹기", "점심 시간", false),
             Triple("다이소 가기", "📥 나중에", false),
         ),
     )
@@ -338,15 +334,9 @@ private fun LifePatternContent() {
     Spacer(Modifier.height(header_top))
     SubHeading("생활 패턴 등록")
     Spacer(Modifier.height(header_bottom))
-    BodyText("설정에서 **생활 패턴** 영역의 시간을 수정해주세요. 통근 시간은 기본이 미설정 이므로 추가가 필요합니다.")
-    Spacer(Modifier.height(header_top))
-    SubHeading("생활 패턴 분류")
-    Spacer(Modifier.height(header_bottom))
-    BulletItem("**무료**: 출근 · 퇴근 시각 등록 가능")
+    BodyText("설정에서 **생활 패턴** 영역의 시간을 수정해주세요. 통근 시간은 기본이 미설정이므로 추가가 필요합니다.")
     Spacer(Modifier.height(default_spacing))
-    BulletItem("**Plus**: 통근 시간, 점심 · 저녁 시간, 기상 · 취침 시간까지 등록 가능")
-    Spacer(Modifier.height(last_spacing))
-    BodyText("무료 사용자도 Plus 표현(\"점심에\", \"자기 전\")을 하루 3회까지 체험할 수 있어요.")
+    BodyText("출근·퇴근·통근 시간, 점심·저녁 시간, 기상·취침 시간 모두 무료로 등록할 수 있어요.")
 }
 
 // ─── 섹션 5: 알림 멈추기 ──────────────────────────────────────────────────────
@@ -477,17 +467,15 @@ private fun CalendarOtherContent(context: Context) {
 
 @Composable
 private fun RepeatContent() {
-    BodyText("**매일/매주/매월 반복**되는 일정을 자동으로 만들어주는 **Plus 기능**이에요.")
+    BodyText("**매일/매주/매월 반복**되는 일정을 자동으로 만들어주는 기능이에요.")
     Spacer(Modifier.height(default_spacing))
     HelpExampleCard(
         rows = listOf(
-            Triple("매일 7시 헬스", "매일 19:00 반복", true),
-            Triple("매월 1일 월세 납부", "매월 1일 반복", true),
+            Triple("매일 7시 헬스", "매일 19:00 반복", false),
+            Triple("매월 1일 월세 납부", "매월 1일 반복", false),
         ),
     )
     Spacer(Modifier.height(card_bottom))
-    BodyText("무료 사용자는 하루 3회까지 미리 체험해볼 수 있어요. 더 쓰고 싶다면 7일 무료 체험으로 제한 없이 사용 가능해요.")
-    Spacer(Modifier.height(default_spacing))
     BodyText(
         "반복 일정을 그만하고 싶을 땐, 알림에서 **\"이번만 하고 반복 중단\"** 또는 **\"반복 일정 전체 삭제\"** 를 선택할 수 있어요."
     )
@@ -592,6 +580,17 @@ private fun AnonDataContent() {
     Spacer(Modifier.height(last_spacing))
     // 실제 설정 경로: 설정 > 사용 패턴 수집 > 익명 데이터 수집
     BodyText("언제든 **설정 → 사용 패턴 수집 → 익명 데이터 수집** 에서 끌 수 있어요.")
+}
+
+// ─── 섹션: 후원 ────────────────────────────────────────────────────────────────
+
+@Composable
+private fun DonationContent() {
+    BodyText("아니요. Took의 모든 기능은 영구 무료예요.")
+    Spacer(Modifier.height(default_spacing))
+    BodyText("후원은 순수하게 개발자를 응원하는 거예요. 덕분에 서버비·개발 동기를 얻어요. 고맙습니다 :)")
+    Spacer(Modifier.height(default_spacing))
+    BodyText("후원하고 싶다면 **설정 → 개발자에게 커피 한 잔**에서 토스 또는 카카오페이로 보낼 수 있어요.")
 }
 
 // ─── 공통 헬퍼 Composable ─────────────────────────────────────────────────────

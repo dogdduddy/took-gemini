@@ -68,10 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.graphics.Color
+import com.dd.took.donation.DonationLinks
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
-import com.dd.took.presentation.plus.LockedSettingModal
 
 private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 
@@ -79,12 +79,12 @@ private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
-    onNavigateToPaywall: () -> Unit = {},
     onNavigateToHelp: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val colors = LocalTookColors.current
+    var showDonationSheet by remember { mutableStateOf(false) }
 
     val calendarSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -219,59 +219,29 @@ fun SettingsScreen(
             )
             SettingsRow(
                 label = "통근 시간",
-                value = if (uiState.isPremium) {
-                    uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { "${it}분" } ?: "미설정"
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showCommuteInput
-                          else { { viewModel.showLockedModal("통근 시간") } },
+                value = uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
+                onClick = viewModel::showCommuteInput,
             )
             SettingsRow(
                 label = "점심 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.lunchHour, uiState.lifeSchedule.lunchMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showLunchPicker
-                          else { { viewModel.showLockedModal("점심 시각") } },
+                value = "%02d:%02d".format(uiState.lifeSchedule.lunchHour, uiState.lifeSchedule.lunchMinute),
+                onClick = viewModel::showLunchPicker,
             )
             SettingsRow(
                 label = "저녁 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.dinnerHour, uiState.lifeSchedule.dinnerMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showDinnerPicker
-                          else { { viewModel.showLockedModal("저녁 시각") } },
+                value = "%02d:%02d".format(uiState.lifeSchedule.dinnerHour, uiState.lifeSchedule.dinnerMinute),
+                onClick = viewModel::showDinnerPicker,
             )
             SettingsRow(
                 label = "기상 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.wakeUpHour, uiState.lifeSchedule.wakeUpMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showWakeUpPicker
-                          else { { viewModel.showLockedModal("기상 시각") } },
+                value = "%02d:%02d".format(uiState.lifeSchedule.wakeUpHour, uiState.lifeSchedule.wakeUpMinute),
+                onClick = viewModel::showWakeUpPicker,
             )
             SettingsRow(
                 label = "취침 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.bedtimeHour, uiState.lifeSchedule.bedtimeMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
+                value = "%02d:%02d".format(uiState.lifeSchedule.bedtimeHour, uiState.lifeSchedule.bedtimeMinute),
                 last = true,
-                onClick = if (uiState.isPremium) viewModel::showBedtimePicker
-                          else { { viewModel.showLockedModal("취침 시각") } },
+                onClick = viewModel::showBedtimePicker,
             )
         }
 
@@ -312,12 +282,21 @@ fun SettingsScreen(
             SettingsRow(
                 label = "자주 묻는 질문",
                 value = "",
-                last = true,
                 onClick = onNavigateToHelp,
+            )
+            SettingsRow(
+                label = "☕ 개발자에게 커피 한 잔",
+                value = "",
+                last = true,
+                onClick = { showDonationSheet = true },
             )
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (showDonationSheet) {
+        DonationBottomSheet(onDismiss = { showDonationSheet = false })
     }
 
     // 나이트 리뷰 시간 선택
@@ -446,35 +425,6 @@ fun SettingsScreen(
         )
     }
 
-    // 잠긴 설정 모달 (LockedSettingModal 바텀시트)
-    uiState.lockedSettingName?.let { name ->
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val (inputExample, convertedExample) = getExampleForSetting(name)
-        ModalBottomSheet(
-            onDismissRequest = viewModel::hideLockedModal,
-            sheetState = sheetState,
-        ) {
-            LockedSettingModal(
-                settingName = name,
-                inputExample = inputExample,
-                convertedExample = convertedExample,
-                onNavigateToPaywall = {
-                    viewModel.hideLockedModal()
-                    onNavigateToPaywall()
-                },
-                onDismiss = viewModel::hideLockedModal,
-            )
-        }
-    }
-}
-
-private fun getExampleForSetting(name: String): Pair<String, String> = when (name) {
-    "통근 시간" -> "출근하고 30분 뒤 약 먹기" to "오전 9시30분"
-    "점심 시각" -> "점심에 약 먹기" to "오후 12시 30분"
-    "저녁 시각" -> "저녁 먹고 산책" to "오후 7시 30분"
-    "기상 시각" -> "일어나서 영양제" to "오전 8시"
-    "취침 시각" -> "자기 전에 약 먹기" to "오후 11시"
-    else -> "" to ""
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -753,6 +703,83 @@ private fun SectionHeader(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DonationBottomSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val colors = LocalTookColors.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "개발자에게 커피 한 잔 ☕",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.text,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "후원은 순수한 응원이에요. 다만 개발자의 원동력이 됩니다!",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted,
+            )
+            Spacer(Modifier.height(8.dp))
+            DonationOptionRow(
+                label = "토스로 보내기",
+                onClick = {
+                    openExternalLink(context, DonationLinks.TOSS)
+                    onDismiss()
+                },
+            )
+            DonationOptionRow(
+                label = "카카오페이로 보내기",
+                onClick = {
+                    openExternalLink(context, DonationLinks.KAKAO_PAY)
+                    onDismiss()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DonationOptionRow(label: String, onClick: () -> Unit) {
+    val colors = LocalTookColors.current
+    Surface(
+        color = colors.bgMuted,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+            color = colors.text,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+        )
+    }
+}
+
+private fun openExternalLink(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? {
