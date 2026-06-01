@@ -75,6 +75,7 @@ private val sections = listOf(
     SectionDef("widget", "📱", "위젯을 추가하면 뭐가 좋나요?"),
     // 기타
     SectionDef("anon_data", "🔐", "익명 데이터 수집은 뭔가요?"),
+    SectionDef("donation", "☕", "후원하면 뭔가 혜택이 있나요?"),
 )
 
 // ─── 메인 화면 ───────────────────────────────────────────────────────────────
@@ -247,6 +248,7 @@ private fun SectionContent(id: String, context: Context) {
         "refund" -> RefundContent()
         // 기타
         "anon_data" -> AnonDataContent()
+        "donation" -> DonationContent()
     }
 }
 
@@ -578,6 +580,17 @@ private fun AnonDataContent() {
     Spacer(Modifier.height(last_spacing))
     // 실제 설정 경로: 설정 > 사용 패턴 수집 > 익명 데이터 수집
     BodyText("언제든 **설정 → 사용 패턴 수집 → 익명 데이터 수집** 에서 끌 수 있어요.")
+}
+
+// ─── 섹션: 후원 ────────────────────────────────────────────────────────────────
+
+@Composable
+private fun DonationContent() {
+    BodyText("아니요. Took의 모든 기능은 영구 무료예요.")
+    Spacer(Modifier.height(default_spacing))
+    BodyText("후원은 순수하게 개발자를 응원하는 거예요. 덕분에 서버비·개발 동기를 얻어요. 고맙습니다 :)")
+    Spacer(Modifier.height(default_spacing))
+    BodyText("후원하고 싶다면 **설정 → 개발자에게 커피 한 잔**에서 토스 또는 카카오페이로 보낼 수 있어요.")
 }
 
 // ─── 공통 헬퍼 Composable ─────────────────────────────────────────────────────
