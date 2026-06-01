@@ -5,13 +5,10 @@ import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.billingclient.api.BillingClient
-import com.dd.took.BuildConfig
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.UserSettings
 import com.dd.took.data.remote.calendar.CalendarApiClient
 import com.dd.tookparser.LifeSchedule
-import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.notification.NightReviewScheduler
 import com.dd.took.notification.NotificationHelper
 import com.dd.took.notification.QuickCaptureRestoreReceiver
@@ -25,10 +22,6 @@ import javax.inject.Inject
 data class SettingsUiState(
     val settings: UserSettings = UserSettings(),
     val lifeSchedule: LifeSchedule = LifeSchedule(),
-    val isPremium: Boolean = BuildConfig.PREMIUM_DEBUG_UNLOCK,
-    val isDebugPremiumUnlock: Boolean = BuildConfig.PREMIUM_DEBUG_UNLOCK,
-    val isPurchaseInProgress: Boolean = false,
-    val premiumMessage: String? = null,
     val isCalendarConnected: Boolean = false,
     val calendarAccountName: String? = null,
     val calendarMessage: String? = null,
@@ -41,14 +34,12 @@ data class SettingsUiState(
     val showDinnerPicker: Boolean = false,
     val showWakeUpPicker: Boolean = false,
     val showBedtimePicker: Boolean = false,
-    val lockedSettingName: String? = null,
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userPreferences: UserPreferences,
     private val calendarApiClient: CalendarApiClient,
-    private val premiumEntitlementRepository: PremiumEntitlementRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -70,14 +61,6 @@ class SettingsViewModel @Inject constructor(
             userPreferences.lifeSchedule.collect { schedule ->
                 _uiState.update { it.copy(lifeSchedule = schedule) }
             }
-        }
-        viewModelScope.launch {
-            premiumEntitlementRepository.isPremium.collect { premium ->
-                _uiState.update { it.copy(isPremium = premium) }
-            }
-        }
-        viewModelScope.launch {
-            runCatching { premiumEntitlementRepository.refreshPurchases() }
         }
     }
 
@@ -251,38 +234,4 @@ class SettingsViewModel @Inject constructor(
     fun hideWakeUpPicker() = _uiState.update { it.copy(showWakeUpPicker = false) }
     fun showBedtimePicker() = _uiState.update { it.copy(showBedtimePicker = true) }
     fun hideBedtimePicker() = _uiState.update { it.copy(showBedtimePicker = false) }
-    fun showLockedModal(settingName: String) = _uiState.update { it.copy(lockedSettingName = settingName) }
-    fun hideLockedModal() = _uiState.update { it.copy(lockedSettingName = null) }
-
-    fun launchPremiumPurchase(activity: Activity) {
-        if (BuildConfig.PREMIUM_DEBUG_UNLOCK) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isPurchaseInProgress = true, premiumMessage = null) }
-            val result = runCatching {
-                premiumEntitlementRepository.launchPurchase(activity)
-            }.getOrElse {
-                _uiState.update {
-                    it.copy(
-                        isPurchaseInProgress = false,
-                        premiumMessage = "결제 서비스를 사용할 수 없어요. 잠시 후 다시 시도해 주세요.",
-                    )
-                }
-                return@launch
-            }
-            val message = when (result.responseCode) {
-                BillingClient.BillingResponseCode.OK -> "Google Play 결제 화면에서 구독을 완료해 주세요."
-                BillingClient.BillingResponseCode.USER_CANCELED -> "구독이 취소되었어요."
-                BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> "이미 프리미엄 권한이 활성화되어 있어요."
-                BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> "프리미엄 상품을 찾을 수 없어요. Play Console 설정을 확인해 주세요."
-                BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> "이 기기에서는 Google Play 결제를 사용할 수 없어요."
-                else -> "구독을 시작하지 못했어요. (${result.responseCode})"
-            }
-            _uiState.update {
-                it.copy(
-                    isPurchaseInProgress = false,
-                    premiumMessage = message,
-                )
-            }
-        }
-    }
 }

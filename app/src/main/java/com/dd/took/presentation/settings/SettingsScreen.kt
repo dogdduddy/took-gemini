@@ -71,7 +71,6 @@ import androidx.compose.ui.graphics.Color
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
-import com.dd.took.presentation.plus.LockedSettingModal
 
 private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 
@@ -79,7 +78,6 @@ private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
-    onNavigateToPaywall: () -> Unit = {},
     onNavigateToHelp: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -219,59 +217,29 @@ fun SettingsScreen(
             )
             SettingsRow(
                 label = "통근 시간",
-                value = if (uiState.isPremium) {
-                    uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { "${it}분" } ?: "미설정"
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showCommuteInput
-                          else { { viewModel.showLockedModal("통근 시간") } },
+                value = uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
+                onClick = viewModel::showCommuteInput,
             )
             SettingsRow(
                 label = "점심 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.lunchHour, uiState.lifeSchedule.lunchMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showLunchPicker
-                          else { { viewModel.showLockedModal("점심 시각") } },
+                value = "%02d:%02d".format(uiState.lifeSchedule.lunchHour, uiState.lifeSchedule.lunchMinute),
+                onClick = viewModel::showLunchPicker,
             )
             SettingsRow(
                 label = "저녁 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.dinnerHour, uiState.lifeSchedule.dinnerMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showDinnerPicker
-                          else { { viewModel.showLockedModal("저녁 시각") } },
+                value = "%02d:%02d".format(uiState.lifeSchedule.dinnerHour, uiState.lifeSchedule.dinnerMinute),
+                onClick = viewModel::showDinnerPicker,
             )
             SettingsRow(
                 label = "기상 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.wakeUpHour, uiState.lifeSchedule.wakeUpMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
-                onClick = if (uiState.isPremium) viewModel::showWakeUpPicker
-                          else { { viewModel.showLockedModal("기상 시각") } },
+                value = "%02d:%02d".format(uiState.lifeSchedule.wakeUpHour, uiState.lifeSchedule.wakeUpMinute),
+                onClick = viewModel::showWakeUpPicker,
             )
             SettingsRow(
                 label = "취침 시각",
-                value = if (uiState.isPremium) {
-                    "%02d:%02d".format(uiState.lifeSchedule.bedtimeHour, uiState.lifeSchedule.bedtimeMinute)
-                } else {
-                    "Plus"
-                },
-                premium = !uiState.isPremium,
+                value = "%02d:%02d".format(uiState.lifeSchedule.bedtimeHour, uiState.lifeSchedule.bedtimeMinute),
                 last = true,
-                onClick = if (uiState.isPremium) viewModel::showBedtimePicker
-                          else { { viewModel.showLockedModal("취침 시각") } },
+                onClick = viewModel::showBedtimePicker,
             )
         }
 
@@ -446,35 +414,6 @@ fun SettingsScreen(
         )
     }
 
-    // 잠긴 설정 모달 (LockedSettingModal 바텀시트)
-    uiState.lockedSettingName?.let { name ->
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val (inputExample, convertedExample) = getExampleForSetting(name)
-        ModalBottomSheet(
-            onDismissRequest = viewModel::hideLockedModal,
-            sheetState = sheetState,
-        ) {
-            LockedSettingModal(
-                settingName = name,
-                inputExample = inputExample,
-                convertedExample = convertedExample,
-                onNavigateToPaywall = {
-                    viewModel.hideLockedModal()
-                    onNavigateToPaywall()
-                },
-                onDismiss = viewModel::hideLockedModal,
-            )
-        }
-    }
-}
-
-private fun getExampleForSetting(name: String): Pair<String, String> = when (name) {
-    "통근 시간" -> "출근하고 30분 뒤 약 먹기" to "오전 9시30분"
-    "점심 시각" -> "점심에 약 먹기" to "오후 12시 30분"
-    "저녁 시각" -> "저녁 먹고 산책" to "오후 7시 30분"
-    "기상 시각" -> "일어나서 영양제" to "오전 8시"
-    "취침 시각" -> "자기 전에 약 먹기" to "오후 11시"
-    else -> "" to ""
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

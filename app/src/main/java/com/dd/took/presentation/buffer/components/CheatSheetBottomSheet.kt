@@ -55,7 +55,7 @@ import com.dd.took.presentation.common.theme.TookTheme
 private enum class HelpCategory(val label: String, val emoji: String, val plus: Boolean) {
     Time("시간 표현", "🕒", false),
     Shortcut("빠른 단축어", "⚡", false),
-    Recur("반복", "⟲", true),
+    Recur("반복", "⟲", false),
     Buffer("나중에", "📥", false),
 }
 
@@ -93,7 +93,7 @@ private val HELP_DATA: Map<HelpCategory, List<HelpSection>> = mapOf(
             ),
         ),
         HelpSection(
-            "기상 / 취침 / 식사", true, listOf(
+            "기상 / 취침 / 식사", false, listOf(
                 HelpExample("\"점심에 약 먹기\"", "오늘 12:30 등록"),
                 HelpExample("\"자기 전에 알약\"", "오늘 22:30 등록"),
             ),
@@ -101,13 +101,13 @@ private val HELP_DATA: Map<HelpCategory, List<HelpSection>> = mapOf(
     ),
     HelpCategory.Recur to listOf(
         HelpSection(
-            "주 반복", true, listOf(
+            "주 반복", false, listOf(
                 HelpExample("\"매주 월요일 헬스\"", "매주 월요일 반복"),
                 HelpExample("\"매주 금요일 회식\"", "매주 금요일 반복"),
             ),
         ),
         HelpSection(
-            "매일 / 격주", true, listOf(
+            "매일 / 격주", false, listOf(
                 HelpExample("\"매일 9시 약\"", "매일 09:00 반복"),
                 HelpExample("\"격주 월요일 미팅\"", "격주 월요일 반복"),
             ),

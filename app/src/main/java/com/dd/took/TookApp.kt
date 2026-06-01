@@ -8,7 +8,6 @@ import com.dd.took.data.local.UserPreferences
 import com.dd.took.notification.CalendarSyncRetryWorker
 import com.dd.took.notification.LogUploadWorker
 import com.dd.took.notification.NightReviewWorker
-import com.dd.took.notification.TrialTrackingWorker
 import com.dd.took.notification.NightReviewScheduler
 import com.dd.took.notification.NotificationHelper
 import dagger.hilt.android.HiltAndroidApp
@@ -64,8 +63,5 @@ class TookApp : Application(), Configuration.Provider {
 
         // 캘린더 동기화 실패 재시도 (네트워크 연결 시 30분마다)
         CalendarSyncRetryWorker.schedule(this)
-
-        // Plus 체험 상태 추적 (24시간마다)
-        TrialTrackingWorker.schedule(this)
     }
 }

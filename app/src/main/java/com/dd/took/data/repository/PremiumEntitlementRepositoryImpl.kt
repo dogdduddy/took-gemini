@@ -11,7 +11,6 @@ import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryProductDetailsResult
-import com.android.billingclient.api.QueryPurchasesParams
 import com.dd.took.BuildConfig
 import com.dd.took.billing.BillingConstants
 import com.dd.took.data.local.UserPreferences
@@ -22,7 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,70 +35,22 @@ class PremiumEntitlementRepositoryImpl @Inject constructor(
     @ApplicationScope private val externalScope: CoroutineScope,
 ) : PremiumEntitlementRepository {
 
-    private val _isPremium = MutableStateFlow(BuildConfig.PREMIUM_DEBUG_UNLOCK)
+    // 출시 전 전체 무료 전환 — 구독자 0명이므로 항상 true
+    private val _isPremium = MutableStateFlow(true)
     override val isPremium: Flow<Boolean> = _isPremium
 
     private val connecting = AtomicBoolean(false)
     private var billingClient: BillingClient? = null
     private var hasActiveBillingSubscription = false
-    private var hasDeveloperGoogleAccount = false
 
     init {
-        if (BuildConfig.PREMIUM_DEBUG_UNLOCK) {
-            _isPremium.value = true
-        } else {
-            externalScope.launch {
-                userPreferences.settings.collect { settings ->
-                    hasDeveloperGoogleAccount = settings.calendarAccountSub.isDeveloperGoogleAccount()
-                    publishEntitlement()
-                }
-            }
-            externalScope.launch {
-                val cache = userPreferences.premiumPurchaseCache.first()
-                hasActiveBillingSubscription =
-                    cache.productId == BuildConfig.PREMIUM_SUBSCRIPTION_PRODUCT_ID &&
-                    cache.purchaseToken != null
-                publishEntitlement()
-            }
-        }
+        _isPremium.value = true
     }
 
-    override suspend fun isPremiumNow(): Boolean {
-        if (BuildConfig.PREMIUM_DEBUG_UNLOCK) return true
-        if (userPreferences.settings.first().calendarAccountSub.isDeveloperGoogleAccount()) return true
-        return _isPremium.value
-    }
+    override suspend fun isPremiumNow(): Boolean = true
 
     override suspend fun refreshPurchases() {
-        if (BuildConfig.PREMIUM_DEBUG_UNLOCK) {
-            _isPremium.value = true
-            return
-        }
-        if (userPreferences.settings.first().calendarAccountSub.isDeveloperGoogleAccount()) {
-            hasDeveloperGoogleAccount = true
-            publishEntitlement()
-            return
-        }
-
-        val client = ensureConnected()
-        val params = QueryPurchasesParams.newBuilder()
-            .setProductType(BillingClient.ProductType.SUBS)
-            .includeSuspendedSubscriptions(true)
-            .build()
-
-        val (billingResult, purchases) = suspendCancellableCoroutine { continuation ->
-            client.queryPurchasesAsync(params) { result, purchaseList ->
-                continuation.resume(result to purchaseList)
-            }
-        }
-
-        if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
-            hasActiveBillingSubscription = false
-            publishEntitlement()
-            return
-        }
-
-        handlePurchases(purchases)
+        // No-op: 전체 무료 전환으로 구독 상태 조회 불필요
     }
 
     override suspend fun launchPurchase(activity: Activity): BillingResult {
@@ -271,7 +221,7 @@ class PremiumEntitlementRepositoryImpl @Inject constructor(
     }
 
     private fun publishEntitlement() {
-        _isPremium.value = hasDeveloperGoogleAccount || hasActiveBillingSubscription
+        _isPremium.value = true
     }
 
     private fun billingResult(responseCode: Int, debugMessage: String): BillingResult {

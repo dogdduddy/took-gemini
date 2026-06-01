@@ -6,17 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.LogEvent
-import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
-import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
 import com.dd.took.domain.usecase.CompleteTaskUseCase
 import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
-import com.dd.took.domain.usecase.PreviewResult
 import com.dd.took.domain.usecase.ShouldShowConsentPromptUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,6 +22,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
+
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -37,7 +35,6 @@ class CaptureViewModel @Inject constructor(
     private val logEventUseCase: LogEventUseCase,
     private val shouldShowConsentPromptUseCase: ShouldShowConsentPromptUseCase,
     private val userPreferences: UserPreferences,
-    private val plusSubscriptionRepository: PlusSubscriptionRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CaptureUiState())
@@ -45,9 +42,6 @@ class CaptureViewModel @Inject constructor(
 
     private val _consentAcceptedEvent = MutableSharedFlow<Unit>()
     val consentAcceptedEvent: SharedFlow<Unit> = _consentAcceptedEvent.asSharedFlow()
-
-    private val _navigateToPaywallEvent = MutableSharedFlow<Unit>()
-    val navigateToPaywallEvent: SharedFlow<Unit> = _navigateToPaywallEvent.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -95,22 +89,8 @@ class CaptureViewModel @Inject constructor(
         _uiState.update { it.copy(inputText = TextFieldValue(""), isLoading = true) }
 
         viewModelScope.launch {
-            val previewResult = captureTaskUseCase.preview(text)
-
-            if (previewResult is PreviewResult.Parsed && previewResult.needsPlusPreview) {
-                val todayCount = plusSubscriptionRepository.getTodayPreviewCount()
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        pendingPlusInput = text,
-                        pendingPlusPreviewCount = todayCount,
-                        pendingPlusExceeded = todayCount >= DAILY_PREVIEW_LIMIT,
-                    )
-                }
-            } else {
-                val result = captureTaskUseCase.commit(text)
-                handleCaptureResult(result)
-            }
+            val result = captureTaskUseCase.commit(text)
+            handleCaptureResult(result)
         }
     }
 
@@ -148,41 +128,6 @@ class CaptureViewModel @Inject constructor(
             if (!_uiState.value.showConsentPrompt && shouldShowConsentPromptUseCase()) {
                 _uiState.update { it.copy(showConsentPrompt = true) }
             }
-        }
-    }
-
-    fun onPreviewTryOnce() {
-        val input = _uiState.value.pendingPlusInput ?: return
-        viewModelScope.launch {
-            plusSubscriptionRepository.incrementAndGetPreviewCount()
-            _uiState.update { it.copy(pendingPlusInput = null, isLoading = true, feedback = null) }
-            // usePremiumOverride=true: 이번 한 번은 Plus로 변환
-            val result = captureTaskUseCase.commit(input, usePremiumOverride = true)
-            handleCaptureResult(result)
-        }
-    }
-
-    fun onPreviewSaveToBuffer() {
-        val input = _uiState.value.pendingPlusInput ?: return
-        viewModelScope.launch {
-            taskRepository.saveBuffered(input, input, ParserType.MANUAL)
-            _uiState.update {
-                it.copy(
-                    pendingPlusInput = null,
-                    feedback = CaptureFeedback.Buffered(input),
-                )
-            }
-        }
-    }
-
-    fun onPreviewDismiss() {
-        _uiState.update { it.copy(pendingPlusInput = null) }
-    }
-
-    fun onNavigateToPaywallFromPreview() {
-        viewModelScope.launch {
-            _navigateToPaywallEvent.emit(Unit)
-            _uiState.update { it.copy(pendingPlusInput = null) }
         }
     }
 
@@ -304,7 +249,4 @@ class CaptureViewModel @Inject constructor(
         _uiState.update { it.copy(editingTask = null, editingText = "") }
     }
 
-    companion object {
-        private const val DAILY_PREVIEW_LIMIT = 3
-    }
 }

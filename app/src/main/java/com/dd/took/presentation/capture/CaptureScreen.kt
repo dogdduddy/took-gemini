@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,10 +78,6 @@ import com.dd.took.presentation.capture.components.CheatSheetBottomSheet
 import com.dd.took.presentation.capture.components.ConsentPromptDialog
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
-import com.dd.took.presentation.plus.DailyPreviewBottomSheet
-import com.dd.took.presentation.plus.PlusPaywallViewModel
-import com.dd.took.presentation.plus.PlusPromoCard
-import com.dd.took.presentation.plus.TrialExpiryCardHost
 import com.dd.took.util.RelativeDateFormatter
 import com.dd.took.util.toDisplayTime
 import kotlinx.coroutines.delay
@@ -88,7 +85,6 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureScreen(
-    onNavigateToPaywall: () -> Unit = {},
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -96,14 +92,6 @@ fun CaptureScreen(
     val colors = LocalTookColors.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showCheatSheet by remember { mutableStateOf(false) }
-
-    val plusVm: PlusPaywallViewModel = hiltViewModel()
-    val trialCardState by plusVm.trialCardState.collectAsState()
-    val plusCardsState by plusVm.plusCardsState.collectAsState()
-
-    LaunchedEffect(Unit) {
-        plusVm.loadPromoCardState()
-    }
 
     LaunchedEffect(Unit) {
         delay(100)
@@ -126,36 +114,12 @@ fun CaptureScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.navigateToPaywallEvent.collect {
-            onNavigateToPaywall()
-        }
-    }
-
     // 동의 권유 다이얼로그
     if (uiState.showConsentPrompt) {
         ConsentPromptDialog(
             onAccept = viewModel::onConsentAccepted,
             onDecline = viewModel::onConsentDeclined,
         )
-    }
-
-    // DailyPreview 바텀시트
-    uiState.pendingPlusInput?.let { input ->
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = viewModel::onPreviewDismiss,
-            sheetState = sheetState,
-        ) {
-            DailyPreviewBottomSheet(
-                rawInput = input,
-                todayCount = uiState.pendingPlusPreviewCount,
-                exceeded = uiState.pendingPlusExceeded,
-                onTryOnce = viewModel::onPreviewTryOnce,
-                onSaveToBuffer = viewModel::onPreviewSaveToBuffer,
-                onNavigateToPaywall = viewModel::onNavigateToPaywallFromPreview,
-            )
-        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -165,12 +129,8 @@ fun CaptureScreen(
             .imePadding()
             .padding(horizontal = 12.dp),
     ) {
-        // PromoCard: 트라이얼 카드가 표시 중이 아닐 때만 노출
-        val showTrialCard = trialCardState.showD1Card || trialCardState.showD3Card
         val listState = rememberLazyListState()
 
-        // 모든 스크롤 콘텐츠를 단일 LazyColumn으로 통합
-        // → UpcomingCard가 확장돼도 LazyColumn이 스크롤로 흡수, 입력 바는 항상 고정
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -192,27 +152,7 @@ fun CaptureScreen(
                 }
             }
 
-            // PromoCard
-            if (!showTrialCard && plusCardsState.showPromoCard) {
-                item(key = "promo") {
-                    PlusPromoCard(
-                        onDismiss = plusVm::dismissPromoCard,
-                        onNavigateToPaywall = onNavigateToPaywall,
-                    )
-                }
-            }
-
-            // TrialExpiryCard (D-3 / D-1)
-            if (showTrialCard) {
-                item(key = "trial") {
-                    TrialExpiryCardHost(
-                        onNavigateToPaywall = onNavigateToPaywall,
-                        viewModel = plusVm,
-                    )
-                }
-            }
-
-            // 다가오는 일정 카드 — LazyColumn 안으로 이동하여 확장 시 스크롤 가능
+            // 다가오는 일정 카드
             item(key = "upcoming") {
                 UpcomingCard(
                     tasks = uiState.upcomingTasks,
