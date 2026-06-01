@@ -27,8 +27,8 @@ android {
         applicationId = "com.dd.took"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = 6
+        versionName = "1.0.4"
         buildConfigField("String", "PARSER_VERSION", "\"${libs.versions.tookParser.get()}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
