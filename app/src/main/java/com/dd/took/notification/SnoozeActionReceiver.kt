@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.dd.took.data.local.TookDatabase
+import com.dd.took.domain.analytics.AnalyticsEvents
+import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.domain.model.TaskStatus
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,7 @@ import javax.inject.Inject
 class SnoozeActionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var database: TookDatabase
+    @Inject lateinit var analyticsLogger: AnalyticsLogger
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -40,6 +43,14 @@ class SnoozeActionReceiver : BroadcastReceiver() {
                 // 스누즈 시각에 다시 알람 예약
                 NagScheduler.scheduleNag(context, taskId, snoozeUntil)
                 NotificationHelper.cancelNagNotification(context, taskId)
+
+                analyticsLogger.logEvent(
+                    AnalyticsEvents.NAG_SNOOZED,
+                    mapOf(
+                        AnalyticsEvents.Param.NAG_COUNT to task.nagCount,
+                        AnalyticsEvents.Param.SNOOZE_MINUTES to snoozeMinutes,
+                    ),
+                )
             } finally {
                 pendingResult.finish()
             }

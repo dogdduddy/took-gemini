@@ -2,6 +2,12 @@ package com.dd.took.domain.usecase
 
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
+import com.dd.took.domain.analytics.AnalyticsEvents
+import com.dd.took.domain.analytics.AnalyticsLogger
+import com.dd.took.domain.analytics.dayOfWeek
+import com.dd.took.domain.analytics.hourOfDay
+import com.dd.took.domain.analytics.inputLengthBucket
+import com.dd.took.domain.analytics.scheduledOffsetBucket
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.PlusUsageEventType
@@ -33,6 +39,7 @@ class CaptureTaskUseCase @Inject constructor(
     private val calendarProviderClient: CalendarProviderClient,
     private val parserAnalyticsRepository: ParserAnalyticsRepository,
     private val plusSubscriptionRepository: PlusSubscriptionRepository,
+    private val analyticsLogger: AnalyticsLogger,
 ) {
     /**
      * 입력을 파싱만 하고 결과를 반환. 저장은 commit()에서 처리.
@@ -67,6 +74,7 @@ class CaptureTaskUseCase @Inject constructor(
     suspend fun commit(
         rawInput: String,
         usePremiumOverride: Boolean = false,
+        source: String = AnalyticsEvents.Source.APP,
     ): CaptureResult {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return CaptureResult.Empty
@@ -102,6 +110,14 @@ class CaptureTaskUseCase @Inject constructor(
                 rawInput = trimmed,
                 failureReason = "needs_fallback",
                 matchedHint = fallbackHint.toString(),
+            )
+            analyticsLogger.logEvent(
+                AnalyticsEvents.PARSE_FAILED,
+                mapOf(
+                    AnalyticsEvents.Param.HOUR_OF_DAY to hourOfDay(),
+                    AnalyticsEvents.Param.REASON to "needs_fallback",
+                    AnalyticsEvents.Param.INPUT_LENGTH to inputLengthBucket(trimmed.length),
+                ),
             )
             parseResult = llmParserRepository.parseFallback(trimmed, fallbackHint)
             parserUsed = ParserType.LLM_FALLBACK
@@ -235,6 +251,44 @@ class CaptureTaskUseCase @Inject constructor(
                     || result is CaptureResult.ScheduledWithPremiumHint,
                 parserUsed = parserUsed,
                 parseDurationMs = parseDuration,
+            )
+        }
+
+        // Firebase Analytics: 입력 1건당 유형/상황 (PII 없이 버킷·카테고리만)
+        run {
+            val now = System.currentTimeMillis()
+            val scheduledAt: Long? = when (result) {
+                is CaptureResult.Scheduled -> result.scheduledAt
+                is CaptureResult.CompletedScheduled -> result.scheduledAt
+                is CaptureResult.ScheduledRecurring -> result.scheduledAt
+                is CaptureResult.ScheduledWithPremiumHint -> result.scheduledAt
+                else -> null
+            }
+            val resultType = when (result) {
+                is CaptureResult.Scheduled -> "scheduled"
+                is CaptureResult.CompletedScheduled -> "scheduled_past"
+                is CaptureResult.ScheduledRecurring -> "recurring"
+                is CaptureResult.ScheduledWithPremiumHint -> "premium_hint"
+                is CaptureResult.Buffered -> "buffered"
+                is CaptureResult.BufferedWithCalendarHint -> "calendar_hint"
+                is CaptureResult.BufferedWithPremiumCalendarHint -> "premium_calendar_hint"
+                is CaptureResult.Empty -> "empty"
+            }
+            val lifeSegment = (parseResult as? TimeParseResult.Scheduled)
+                ?.matchedSegment?.triggerPatterns?.firstOrNull() ?: "none"
+            analyticsLogger.logEvent(
+                AnalyticsEvents.TASK_CAPTURED,
+                mapOf(
+                    AnalyticsEvents.Param.HOUR_OF_DAY to hourOfDay(now),
+                    AnalyticsEvents.Param.DAY_OF_WEEK to dayOfWeek(now),
+                    AnalyticsEvents.Param.RESULT_TYPE to resultType,
+                    AnalyticsEvents.Param.HAS_TIME_INFO to (scheduledAt != null),
+                    AnalyticsEvents.Param.PARSER_USED to parserUsed.name,
+                    AnalyticsEvents.Param.LIFE_SEGMENT to lifeSegment,
+                    AnalyticsEvents.Param.SCHEDULED_HOUR to (scheduledAt?.let { hourOfDay(it) } ?: -1),
+                    AnalyticsEvents.Param.SCHEDULED_OFFSET to scheduledOffsetBucket(now, scheduledAt),
+                    AnalyticsEvents.Param.SOURCE to source,
+                ),
             )
         }
 

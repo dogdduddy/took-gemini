@@ -44,6 +44,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.BuildConfig
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
@@ -81,7 +82,10 @@ private val sections = listOf(
 // ─── 메인 화면 ───────────────────────────────────────────────────────────────
 
 @Composable
-fun HelpScreen(onNavigateUp: () -> Unit) {
+fun HelpScreen(
+    onNavigateUp: () -> Unit,
+    viewModel: HelpViewModel = hiltViewModel(),
+) {
     val colors = LocalTookColors.current
     val context = LocalContext.current
     var expandedIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -128,7 +132,9 @@ fun HelpScreen(onNavigateUp: () -> Unit) {
                         section = section,
                         isExpanded = index == expandedIndex,
                         onToggle = {
-                            expandedIndex = if (expandedIndex == index) -1 else index
+                            val nowExpanded = expandedIndex != index
+                            expandedIndex = if (nowExpanded) index else -1
+                            if (nowExpanded) viewModel.onFaqExpanded(section.id, section.title)
                         },
                         context = context,
                     )
@@ -152,7 +158,10 @@ fun HelpScreen(onNavigateUp: () -> Unit) {
                         text = "문의하기",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.accent,
-                        modifier = Modifier.clickable { openInquiryMail(context) },
+                        modifier = Modifier.clickable {
+                            viewModel.onContactClicked()
+                            openInquiryMail(context)
+                        },
                     )
                 }
 

@@ -1,7 +1,9 @@
 package com.dd.took.presentation.onboarding
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
+import com.dd.took.util.Links
 
 @Composable
 fun OnboardingScreen(
@@ -79,8 +85,15 @@ fun OnboardingScreen(
             label = "onboarding_page",
         ) { page ->
             when (page) {
-                0 -> OnboardingValuePage(
-                    onNext = viewModel::goToPage2,
+                0 -> OnboardingConsentPage(
+                    analyticsChecked = uiState.analyticsConsentChecked,
+                    logChecked = uiState.logConsentChecked,
+                    onToggleAnalytics = viewModel::toggleAnalyticsConsent,
+                    onToggleLog = viewModel::toggleLogConsent,
+                    onNext = viewModel::proceedFromConsent,
+                )
+                1 -> OnboardingValuePage(
+                    onNext = viewModel::goToNotificationPage,
                     onSkip = viewModel::skip,
                 )
                 else -> OnboardingNotificationPage(
@@ -89,6 +102,155 @@ fun OnboardingScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun OnboardingConsentPage(
+    analyticsChecked: Boolean,
+    logChecked: Boolean,
+    onToggleAnalytics: () -> Unit,
+    onToggleLog: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val colors = LocalTookColors.current
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp),
+    ) {
+        Spacer(Modifier.height(48.dp))
+
+        val headlineText = buildAnnotatedString {
+            withStyle(SpanStyle(color = colors.text)) {
+                append("서비스 이용을 위해,\n")
+            }
+            withStyle(SpanStyle(color = colors.accent)) {
+                append("동의가 필요해요.")
+            }
+        }
+        Text(
+            text = headlineText,
+            style = TextStyle(
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 36.sp,
+            ),
+        )
+
+
+        Spacer(Modifier.weight(1f))
+
+        Text(
+            text = "개인정보처리방침 보기",
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            ),
+            color = colors.accent,
+            modifier = Modifier
+                .clickable { openLink(context, Links.PRIVACY_POLICY) }
+                .padding(vertical = 4.dp),
+        )
+
+        Spacer(Modifier.height(20.dp))
+
+        ConsentCheckRow(
+            checked = analyticsChecked,
+            onToggle = onToggleAnalytics,
+            title = "[필수] 서비스 이용약관 및 개인정보 처리방침 동의",
+            description = "안전하고 원활한 Took 서비스 제공을 위해 꼭 필요해요.",
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        ConsentCheckRow(
+            checked = logChecked,
+            onToggle = onToggleLog,
+            title = "[선택] 일정 인식(파서) 품질 개선 동의",
+            description = "더 똑똑한 자동 등록 기능을 만드는 데 활용해요.",
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            text = "*개인을 식별하는 정보나 입력한 민감 정보는 수집하지 않아요.",
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Normal
+            ),
+            color = colors.textSec,
+        )
+
+        Spacer(Modifier.weight(1f))
+
+        PageIndicator(pageCount = 3, currentPage = 0)
+
+        Spacer(Modifier.height(16.dp))
+
+        OnboardingPrimaryButton(
+            label = "동의하고 시작하기",
+            onClick = onNext,
+            enabled = analyticsChecked,
+        )
+
+        Spacer(Modifier.height(44.dp))
+    }
+}
+
+@Composable
+private fun ConsentCheckRow(
+    checked: Boolean,
+    onToggle: () -> Unit,
+    title: String,
+    description: String,
+) {
+    val colors = LocalTookColors.current
+    Surface(
+        color = colors.bgMuted,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle() },
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { onToggle() },
+                colors = CheckboxDefaults.colors(
+                    checkedColor = colors.accent,
+                    uncheckedColor = colors.textMuted,
+                    checkmarkColor = colors.white,
+                ),
+            )
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.text,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                    color = colors.textSec,
+                )
+            }
+        }
+    }
+}
+
+private fun openLink(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+        )
     }
 }
 
@@ -143,7 +305,7 @@ private fun OnboardingValuePage(
 
         Spacer(Modifier.weight(1f))
 
-        PageIndicator(pageCount = 2, currentPage = 0)
+        PageIndicator(pageCount = 3, currentPage = 1)
 
         Spacer(Modifier.height(16.dp))
 
@@ -212,7 +374,7 @@ private fun OnboardingNotificationPage(
 
         Spacer(Modifier.weight(1f))
 
-        PageIndicator(pageCount = 2, currentPage = 1)
+        PageIndicator(pageCount = 3, currentPage = 2)
 
         Spacer(Modifier.height(16.dp))
 
@@ -392,10 +554,15 @@ private fun PageIndicator(pageCount: Int, currentPage: Int) {
 }
 
 @Composable
-private fun OnboardingPrimaryButton(label: String, onClick: () -> Unit) {
+private fun OnboardingPrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
     val colors = LocalTookColors.current
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp),
@@ -403,6 +570,8 @@ private fun OnboardingPrimaryButton(label: String, onClick: () -> Unit) {
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.accent,
             contentColor = colors.white,
+            disabledContainerColor = colors.textMuted,
+            disabledContentColor = colors.white,
         ),
         contentPadding = PaddingValues(0.dp),
     ) {
@@ -427,6 +596,22 @@ private fun OnboardingGhostButton(label: String, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSec,
         )
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun OnboardingConsentPagePreview() {
+    TookTheme {
+        Surface(color = LocalTookColors.current.bg) {
+            OnboardingConsentPage(
+                analyticsChecked = true,
+                logChecked = false,
+                onToggleAnalytics = {},
+                onToggleLog = {},
+                onNext = {},
+            )
+        }
     }
 }
 

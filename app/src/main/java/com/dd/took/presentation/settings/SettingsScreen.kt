@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.graphics.Color
+import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.donation.DonationLinks
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
@@ -103,6 +104,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasCalendarReadPermission = granted
+        viewModel.onPermissionResult(AnalyticsEvents.PermissionType.CALENDAR, granted)
     }
 
     var hasNotificationPermission by remember {
@@ -120,6 +122,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasNotificationPermission = granted
+        viewModel.onPermissionResult(AnalyticsEvents.PermissionType.NOTIFICATION, granted)
         if (granted) {
             viewModel.setQuickCaptureEnabled(true, context)
         }
@@ -288,7 +291,10 @@ fun SettingsScreen(
                 label = "☕ 개발자에게 커피 한 잔",
                 value = "",
                 last = true,
-                onClick = { showDonationSheet = true },
+                onClick = {
+                    viewModel.onDonationSheetOpened()
+                    showDonationSheet = true
+                },
             )
         }
 
@@ -296,7 +302,10 @@ fun SettingsScreen(
     }
 
     if (showDonationSheet) {
-        DonationBottomSheet(onDismiss = { showDonationSheet = false })
+        DonationBottomSheet(
+            onDismiss = { showDonationSheet = false },
+            onDonate = viewModel::onDonationClicked,
+        )
     }
 
     // 나이트 리뷰 시간 선택
@@ -707,7 +716,10 @@ private fun SectionHeader(title: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DonationBottomSheet(onDismiss: () -> Unit) {
+private fun DonationBottomSheet(
+    onDismiss: () -> Unit,
+    onDonate: (method: String) -> Unit,
+) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colors = LocalTookColors.current
@@ -738,6 +750,7 @@ private fun DonationBottomSheet(onDismiss: () -> Unit) {
             DonationOptionRow(
                 label = "토스로 보내기",
                 onClick = {
+                    onDonate(AnalyticsEvents.DonationMethod.TOSS)
                     openExternalLink(context, DonationLinks.TOSS)
                     onDismiss()
                 },
@@ -745,6 +758,7 @@ private fun DonationBottomSheet(onDismiss: () -> Unit) {
             DonationOptionRow(
                 label = "카카오페이로 보내기",
                 onClick = {
+                    onDonate(AnalyticsEvents.DonationMethod.KAKAO_PAY)
                     openExternalLink(context, DonationLinks.KAKAO_PAY)
                     onDismiss()
                 },

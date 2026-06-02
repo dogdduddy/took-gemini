@@ -17,7 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.dd.took.data.analytics.syncUserProperties
 import com.dd.took.data.local.UserPreferences
+import com.dd.took.domain.analytics.AnalyticsEvents
+import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
@@ -33,6 +36,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
@@ -45,6 +49,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var premiumEntitlementRepository: PremiumEntitlementRepository
     @Inject lateinit var taskRepository: TaskRepository
     @Inject lateinit var userPreferences: UserPreferences
+    @Inject lateinit var analyticsLogger: AnalyticsLogger
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var navController: NavController? = null
@@ -59,6 +64,14 @@ class MainActivity : ComponentActivity() {
                 LogEvent.AppOpened(timestamp = ts, sessionId = sid)
             }
             runCatching { premiumEntitlementRepository.refreshPurchases() }
+            // Analytics 수집 게이팅 + 사용자 속성 동기화 (+ 기존 사용자 마이그레이션)
+            runCatching {
+                userPreferences.migrateAnalyticsEnabledIfNeeded()
+                val settings = userPreferences.settings.first()
+                val schedule = userPreferences.lifeSchedule.first()
+                analyticsLogger.setCollectionEnabled(settings.analyticsEnabled)
+                analyticsLogger.syncUserProperties(settings, schedule)
+            }
         }
 
         val onboardingCompleted = runBlocking { userPreferences.getOnboardingCompletedSync() }
@@ -85,6 +98,16 @@ class MainActivity : ComponentActivity() {
                 // navController가 준비된 후 첫 컴포지션에서 실행된다
                 LaunchedEffect(Unit) {
                     handleDeeplink(intent)
+                }
+
+                // 화면 전환마다 screen_view 기록 (Firebase 예약 이벤트)
+                LaunchedEffect(currentRoute) {
+                    currentRoute?.let { route ->
+                        analyticsLogger.logEvent(
+                            AnalyticsEvents.SCREEN_VIEW,
+                            mapOf(AnalyticsEvents.Param.SCREEN_NAME to route),
+                        )
+                    }
                 }
 
                 Scaffold(

@@ -1,11 +1,13 @@
 package com.dd.took.di
 
+import com.dd.took.data.analytics.FirebaseAnalyticsLogger
 import com.dd.took.data.repository.FirestoreParserAnalyticsRepositoryImpl
 import com.dd.took.data.repository.LlmParserRepositoryImpl
 import com.dd.took.data.repository.LogRepositoryImpl
 import com.dd.took.data.repository.PlusSubscriptionRepositoryImpl
 import com.dd.took.data.repository.PremiumEntitlementRepositoryImpl
 import com.dd.took.data.repository.TaskRepositoryImpl
+import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.domain.repository.LlmParserRepository
 import com.dd.took.domain.repository.LogRepository
 import com.dd.took.domain.repository.ParserAnalyticsRepository
@@ -51,4 +53,10 @@ abstract class RepositoryModule {
     abstract fun bindPlusSubscriptionRepository(
         impl: PlusSubscriptionRepositoryImpl,
     ): PlusSubscriptionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAnalyticsLogger(
+        impl: FirebaseAnalyticsLogger,
+    ): AnalyticsLogger
 }

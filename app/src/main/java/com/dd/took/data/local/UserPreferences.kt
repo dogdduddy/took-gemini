@@ -28,6 +28,7 @@ data class UserSettings(
     val calendarAccountSub: String? = null,
     val quickCaptureEnabled: Boolean = false,
     val anonymousLogCollectionEnabled: Boolean = false,
+    val analyticsEnabled: Boolean = false,
     val consentPromptLastDeclinedAt: Long = 0L,
     val consentPromptDeclineCount: Int = 0,
     val consentPromptDismissedPermanently: Boolean = false,
@@ -71,6 +72,7 @@ class UserPreferences @Inject constructor(
         private val PREMIUM_LAST_CHECKED_AT = longPreferencesKey("premium_last_checked_at")
         private val KEY_QUICK_CAPTURE_ENABLED = booleanPreferencesKey("quick_capture_enabled")
         private val KEY_ANONYMOUS_LOG_COLLECTION = booleanPreferencesKey("anonymous_log_collection")
+        private val KEY_ANALYTICS_ENABLED = booleanPreferencesKey("analytics_enabled")
         private val KEY_CONSENT_PROMPT_LAST_DECLINED_AT = longPreferencesKey("consent_prompt_last_declined_at")
         private val KEY_CONSENT_PROMPT_DECLINE_COUNT = intPreferencesKey("consent_prompt_decline_count")
         private val KEY_CONSENT_PROMPT_DISMISSED_PERMANENTLY = booleanPreferencesKey("consent_prompt_dismissed_permanently")
@@ -101,6 +103,7 @@ class UserPreferences @Inject constructor(
             calendarAccountSub = prefs[KEY_CALENDAR_ACCOUNT_SUB],
             quickCaptureEnabled = prefs[KEY_QUICK_CAPTURE_ENABLED] ?: false,
             anonymousLogCollectionEnabled = prefs[KEY_ANONYMOUS_LOG_COLLECTION] ?: false,
+            analyticsEnabled = prefs[KEY_ANALYTICS_ENABLED] ?: false,
             consentPromptLastDeclinedAt = prefs[KEY_CONSENT_PROMPT_LAST_DECLINED_AT] ?: 0L,
             consentPromptDeclineCount = prefs[KEY_CONSENT_PROMPT_DECLINE_COUNT] ?: 0,
             consentPromptDismissedPermanently = prefs[KEY_CONSENT_PROMPT_DISMISSED_PERMANENTLY] ?: false,
@@ -174,6 +177,28 @@ class UserPreferences @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[KEY_ANONYMOUS_LOG_COLLECTION] = enabled
         }
+    }
+
+    suspend fun setAnalyticsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ANALYTICS_ENABLED] = enabled
+        }
+    }
+
+    /**
+     * 기존 사용자 마이그레이션: 이미 온보딩을 마쳤는데 analytics_enabled 키가 없으면
+     * 1회 true로 설정한다. (필수·익명 통계 단계라 신규 사용자라면 어차피 동의했을 값.)
+     * @return 마이그레이션이 적용되었으면 true.
+     */
+    suspend fun migrateAnalyticsEnabledIfNeeded(): Boolean {
+        val prefs = context.dataStore.data.first()
+        val alreadySet = prefs[KEY_ANALYTICS_ENABLED] != null
+        val onboarded = prefs[KEY_ONBOARDING_COMPLETED] ?: false
+        if (!alreadySet && onboarded) {
+            context.dataStore.edit { it[KEY_ANALYTICS_ENABLED] = true }
+            return true
+        }
+        return false
     }
 
     suspend fun recordConsentPromptDeclined() {

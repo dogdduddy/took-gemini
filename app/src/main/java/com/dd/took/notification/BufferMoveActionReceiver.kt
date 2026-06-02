@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.dd.took.data.local.TookDatabase
+import com.dd.took.domain.analytics.AnalyticsEvents
+import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.widget.WidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +18,7 @@ import javax.inject.Inject
 class BufferMoveActionReceiver : BroadcastReceiver() {
 
     @Inject lateinit var database: TookDatabase
+    @Inject lateinit var analyticsLogger: AnalyticsLogger
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -27,10 +30,15 @@ class BufferMoveActionReceiver : BroadcastReceiver() {
 
         scope.launch {
             try {
+                val nagCount = database.taskDao().getById(taskId)?.nagCount ?: 0
                 database.taskDao().moveToBuffered(taskId)
                 NagScheduler.cancelNag(context, taskId)
                 NotificationHelper.cancelNagNotification(context, taskId)
                 WidgetUpdater.update(context)
+                analyticsLogger.logEvent(
+                    AnalyticsEvents.NAG_MOVED_TO_BUFFER,
+                    mapOf(AnalyticsEvents.Param.NAG_COUNT to nagCount),
+                )
             } finally {
                 pendingResult.finish()
             }

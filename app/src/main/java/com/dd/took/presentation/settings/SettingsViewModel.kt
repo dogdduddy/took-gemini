@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.UserSettings
 import com.dd.took.data.remote.calendar.CalendarApiClient
+import com.dd.took.domain.analytics.AnalyticsEvents
+import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.tookparser.LifeSchedule
 import com.dd.took.notification.NightReviewScheduler
 import com.dd.took.notification.NotificationHelper
@@ -40,6 +42,7 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val userPreferences: UserPreferences,
     private val calendarApiClient: CalendarApiClient,
+    private val analyticsLogger: AnalyticsLogger,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -64,6 +67,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun logLifePattern(field: String) {
+        analyticsLogger.logEvent(
+            AnalyticsEvents.SETTING_LIFE_PATTERN,
+            mapOf(AnalyticsEvents.Param.FIELD to field),
+        )
+        analyticsLogger.setUserProperty(
+            AnalyticsEvents.UserProperty.LIFE_PATTERN_SET, true.toString(),
+        )
+    }
+
     fun getCalendarSignInIntent(): Intent = calendarApiClient.getSignInIntent()
 
     fun onCalendarSignInResult(resultCode: Int, data: Intent?) {
@@ -78,6 +91,14 @@ class SettingsViewModel @Inject constructor(
                 connected = result.connected,
                 accountName = result.accountName,
                 accountSub = result.accountSub,
+            )
+            analyticsLogger.logEvent(
+                AnalyticsEvents.SETTING_CALENDAR,
+                mapOf(AnalyticsEvents.Param.CONNECTED to result.connected),
+            )
+            analyticsLogger.setUserProperty(
+                AnalyticsEvents.UserProperty.CALENDAR_CONNECTED,
+                result.connected.toString(),
             )
             _uiState.update {
                 it.copy(
@@ -95,6 +116,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             calendarApiClient.signOut()
             userPreferences.setCalendarConnected(false)
+            analyticsLogger.logEvent(
+                AnalyticsEvents.SETTING_CALENDAR,
+                mapOf(AnalyticsEvents.Param.CONNECTED to false),
+            )
+            analyticsLogger.setUserProperty(
+                AnalyticsEvents.UserProperty.CALENDAR_CONNECTED,
+                false.toString(),
+            )
         }
     }
 
@@ -102,6 +131,16 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferences.setNightReviewTime(hour, minute)
             NightReviewScheduler.schedule(context, hour, minute)
+            analyticsLogger.logEvent(
+                AnalyticsEvents.SETTING_NIGHT_REVIEW,
+                mapOf(
+                    AnalyticsEvents.Param.HOUR to hour,
+                    AnalyticsEvents.Param.MINUTE to minute,
+                ),
+            )
+            analyticsLogger.setUserProperty(
+                AnalyticsEvents.UserProperty.NIGHT_REVIEW_HOUR, hour.toString(),
+            )
             _uiState.update { it.copy(showNightReviewTimePicker = false) }
         }
     }
@@ -109,6 +148,13 @@ class SettingsViewModel @Inject constructor(
     fun setNagInterval(minutes: Int) {
         viewModelScope.launch {
             userPreferences.setNagInterval(minutes)
+            analyticsLogger.logEvent(
+                AnalyticsEvents.SETTING_NAG_INTERVAL,
+                mapOf(AnalyticsEvents.Param.MINUTES to minutes),
+            )
+            analyticsLogger.setUserProperty(
+                AnalyticsEvents.UserProperty.NAG_INTERVAL_MIN, minutes.toString(),
+            )
             _uiState.update { it.copy(showNagIntervalPicker = false) }
         }
     }
@@ -122,6 +168,7 @@ class SettingsViewModel @Inject constructor(
                 workEndHour = current.workEndHour,
                 workEndMinute = current.workEndMinute,
             )
+            logLifePattern("work")
             _uiState.update { it.copy(showWorkStartPicker = false) }
         }
     }
@@ -135,6 +182,7 @@ class SettingsViewModel @Inject constructor(
                 workEndHour = hour,
                 workEndMinute = minute,
             )
+            logLifePattern("work")
             _uiState.update { it.copy(showWorkEndPicker = false) }
         }
     }
@@ -142,6 +190,7 @@ class SettingsViewModel @Inject constructor(
     fun setCommuteMinutes(minutes: Int) {
         viewModelScope.launch {
             userPreferences.setCommuteMinutes(minutes)
+            logLifePattern("commute")
             _uiState.update { it.copy(showCommuteInput = false) }
         }
     }
@@ -155,6 +204,7 @@ class SettingsViewModel @Inject constructor(
                 dinnerHour = current.dinnerHour,
                 dinnerMinute = current.dinnerMinute,
             )
+            logLifePattern("meal")
             _uiState.update { it.copy(showLunchPicker = false) }
         }
     }
@@ -168,6 +218,7 @@ class SettingsViewModel @Inject constructor(
                 dinnerHour = hour,
                 dinnerMinute = minute,
             )
+            logLifePattern("meal")
             _uiState.update { it.copy(showDinnerPicker = false) }
         }
     }
@@ -181,6 +232,7 @@ class SettingsViewModel @Inject constructor(
                 bedtimeHour = current.bedtimeHour,
                 bedtimeMinute = current.bedtimeMinute,
             )
+            logLifePattern("sleep")
             _uiState.update { it.copy(showWakeUpPicker = false) }
         }
     }
@@ -194,6 +246,7 @@ class SettingsViewModel @Inject constructor(
                 bedtimeHour = hour,
                 bedtimeMinute = minute,
             )
+            logLifePattern("sleep")
             _uiState.update { it.copy(showBedtimePicker = false) }
         }
     }
@@ -207,13 +260,48 @@ class SettingsViewModel @Inject constructor(
                 NotificationHelper.cancelQuickCaptureNotification(context)
                 QuickCaptureRestoreReceiver.cancelRestore(context)
             }
+            analyticsLogger.logEvent(
+                AnalyticsEvents.SETTING_QUICK_CAPTURE,
+                mapOf(AnalyticsEvents.Param.ENABLED to enabled),
+            )
+            analyticsLogger.setUserProperty(
+                AnalyticsEvents.UserProperty.QUICK_CAPTURE_ENABLED, enabled.toString(),
+            )
         }
     }
 
     fun setAnonymousLogCollection(enabled: Boolean) {
         viewModelScope.launch {
             userPreferences.setAnonymousLogCollection(enabled)
+            analyticsLogger.logEvent(
+                AnalyticsEvents.SETTING_LOG_COLLECTION,
+                mapOf(AnalyticsEvents.Param.ENABLED to enabled),
+            )
+            analyticsLogger.setUserProperty(
+                AnalyticsEvents.UserProperty.LOG_COLLECTION_ENABLED, enabled.toString(),
+            )
         }
+    }
+
+    fun onPermissionResult(type: String, granted: Boolean) {
+        analyticsLogger.logEvent(
+            AnalyticsEvents.PERMISSION_RESULT,
+            mapOf(
+                AnalyticsEvents.Param.TYPE to type,
+                AnalyticsEvents.Param.GRANTED to granted,
+            ),
+        )
+    }
+
+    fun onDonationSheetOpened() {
+        analyticsLogger.logEvent(AnalyticsEvents.DONATION_SHEET_OPENED)
+    }
+
+    fun onDonationClicked(method: String) {
+        analyticsLogger.logEvent(
+            AnalyticsEvents.DONATION_CLICKED,
+            mapOf(AnalyticsEvents.Param.METHOD to method),
+        )
     }
 
     fun showNightReviewPicker() = _uiState.update { it.copy(showNightReviewTimePicker = true) }

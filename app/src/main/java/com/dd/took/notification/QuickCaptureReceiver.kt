@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
+import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
 import com.dd.took.widget.WidgetUpdater
@@ -36,7 +37,10 @@ class QuickCaptureReceiver : BroadcastReceiver() {
 
         scope.launch {
             try {
-                val result = captureTaskUseCase(text)
+                val result = captureTaskUseCase.commit(
+                    rawInput = text,
+                    source = AnalyticsEvents.Source.NOTIFICATION,
+                )
 
                 val feedback = when (result) {
                     is CaptureResult.Scheduled -> "\"${result.title}\" 등록됨"
