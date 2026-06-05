@@ -52,7 +52,7 @@ class OnboardingViewModel @Inject constructor(
             analyticsLogger.setCollectionEnabled(true)
             analyticsLogger.logEvent(
                 AnalyticsEvents.ONBOARDING_CONSENT,
-                mapOf(AnalyticsEvents.Param.LOG_OPT_IN to logOptIn),
+                mapOf(AnalyticsEvents.Param.LOG_OPT_IN to logOptIn.toString()),
             )
         }
         _uiState.update { it.copy(currentPage = 1) }
@@ -78,7 +78,7 @@ class OnboardingViewModel @Inject constructor(
                 AnalyticsEvents.PERMISSION_RESULT,
                 mapOf(
                     AnalyticsEvents.Param.TYPE to AnalyticsEvents.PermissionType.NOTIFICATION,
-                    AnalyticsEvents.Param.GRANTED to notificationGranted,
+                    AnalyticsEvents.Param.GRANTED to notificationGranted.toString(),
                 ),
             )
             analyticsLogger.logEvent(AnalyticsEvents.ONBOARDING_COMPLETE)

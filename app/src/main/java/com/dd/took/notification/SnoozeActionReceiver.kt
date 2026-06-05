@@ -47,8 +47,8 @@ class SnoozeActionReceiver : BroadcastReceiver() {
                 analyticsLogger.logEvent(
                     AnalyticsEvents.NAG_SNOOZED,
                     mapOf(
-                        AnalyticsEvents.Param.NAG_COUNT to task.nagCount,
-                        AnalyticsEvents.Param.SNOOZE_MINUTES to snoozeMinutes,
+                        AnalyticsEvents.Param.NAG_COUNT to task.nagCount.toString(),
+                        AnalyticsEvents.Param.SNOOZE_MINUTES to snoozeMinutes.toString(),
                     ),
                 )
             } finally {

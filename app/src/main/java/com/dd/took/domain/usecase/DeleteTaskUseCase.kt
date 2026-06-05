@@ -27,7 +27,7 @@ class DeleteTaskUseCase @Inject constructor(
         }
         analyticsLogger.logEvent(
             AnalyticsEvents.TASK_DELETED,
-            mapOf(AnalyticsEvents.Param.WAS_SCHEDULED to wasScheduled),
+            mapOf(AnalyticsEvents.Param.WAS_SCHEDULED to wasScheduled.toString()),
         )
     }
 

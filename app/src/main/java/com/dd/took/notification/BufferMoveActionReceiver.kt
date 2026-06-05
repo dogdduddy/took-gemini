@@ -37,7 +37,7 @@ class BufferMoveActionReceiver : BroadcastReceiver() {
                 WidgetUpdater.update(context)
                 analyticsLogger.logEvent(
                     AnalyticsEvents.NAG_MOVED_TO_BUFFER,
-                    mapOf(AnalyticsEvents.Param.NAG_COUNT to nagCount),
+                    mapOf(AnalyticsEvents.Param.NAG_COUNT to nagCount.toString()),
                 )
             } finally {
                 pendingResult.finish()

@@ -61,7 +61,7 @@ class CompleteTaskUseCase @Inject constructor(
         if (nagCount > 0) {
             analyticsLogger.logEvent(
                 AnalyticsEvents.NAG_COMPLETED,
-                mapOf(AnalyticsEvents.Param.NAG_COUNT to nagCount),
+                mapOf(AnalyticsEvents.Param.NAG_COUNT to nagCount.toString()),
             )
         }
         analyticsLogger.logEvent(
@@ -69,7 +69,7 @@ class CompleteTaskUseCase @Inject constructor(
             mapOf(
                 AnalyticsEvents.Param.SOURCE to
                     if (nagCount > 0) AnalyticsEvents.Source.NAG else AnalyticsEvents.Source.MANUAL,
-                AnalyticsEvents.Param.WAS_SCHEDULED to (task?.scheduledAt != null),
+                AnalyticsEvents.Param.WAS_SCHEDULED to (task?.scheduledAt != null).toString(),
             ),
         )
     }

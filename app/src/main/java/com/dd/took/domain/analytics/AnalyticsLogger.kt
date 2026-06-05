@@ -8,8 +8,15 @@ package com.dd.took.domain.analytics
  */
 interface AnalyticsLogger {
 
-    /** 이벤트 기록. 파라미터 값은 String / Long / Int / Boolean / Double 만 허용. */
-    fun logEvent(name: String, params: Map<String, Any?> = emptyMap())
+    /**
+     * 이벤트 기록. 파라미터 값은 항상 String으로 넘긴다.
+     *
+     * Firebase 맞춤 측정기준(custom dimension)은 문자열 값만 받으므로, Boolean/Int 등은
+     * 호출부에서 `.toString()`이나 버킷 함수([hourOfDay] 등)로 변환해 전달한다. 타입을
+     * String으로 강제해, 원시 timestamp 같은 high-cardinality 값이 실수로 들어가는 것을
+     * 호출 시점에 드러나게 한다.
+     */
+    fun logEvent(name: String, params: Map<String, String> = emptyMap())
 
     /** 사용자 속성 설정. null이면 해당 속성 제거. */
     fun setUserProperty(name: String, value: String?)
@@ -18,16 +25,23 @@ interface AnalyticsLogger {
     fun setCollectionEnabled(enabled: Boolean)
 }
 
-/** 시각(epoch millis)에서 hour_of_day(0-23) 추출. */
-fun hourOfDay(timestampMillis: Long = System.currentTimeMillis()): Int {
+/**
+ * 시각(epoch millis)에서 hour_of_day("00"~"23") 추출.
+ * 측정기준 표에서 사전순 정렬이 시간 순서와 일치하도록 0-패딩한다.
+ */
+fun hourOfDay(timestampMillis: Long = System.currentTimeMillis()): String {
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = timestampMillis }
-    return cal.get(java.util.Calendar.HOUR_OF_DAY)
+    return "%02d".format(cal.get(java.util.Calendar.HOUR_OF_DAY))
 }
 
-/** 시각(epoch millis)에서 day_of_week(1=일 ~ 7=토) 추출. */
-fun dayOfWeek(timestampMillis: Long = System.currentTimeMillis()): Int {
+/**
+ * 시각(epoch millis)에서 day_of_week("1_sun"~"7_sat") 추출.
+ * 측정기준 표에서 일~토 순서로 정렬되도록 숫자 prefix를 붙인다.
+ */
+fun dayOfWeek(timestampMillis: Long = System.currentTimeMillis()): String {
     val cal = java.util.Calendar.getInstance().apply { timeInMillis = timestampMillis }
-    return cal.get(java.util.Calendar.DAY_OF_WEEK)
+    val labels = arrayOf("1_sun", "2_mon", "3_tue", "4_wed", "5_thu", "6_fri", "7_sat")
+    return labels[cal.get(java.util.Calendar.DAY_OF_WEEK) - 1]
 }
 
 /** 미래까지 남은 시간(분)을 저카디널리티 버킷 문자열로. */

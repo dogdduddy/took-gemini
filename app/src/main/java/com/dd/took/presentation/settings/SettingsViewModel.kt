@@ -94,7 +94,7 @@ class SettingsViewModel @Inject constructor(
             )
             analyticsLogger.logEvent(
                 AnalyticsEvents.SETTING_CALENDAR,
-                mapOf(AnalyticsEvents.Param.CONNECTED to result.connected),
+                mapOf(AnalyticsEvents.Param.CONNECTED to result.connected.toString()),
             )
             analyticsLogger.setUserProperty(
                 AnalyticsEvents.UserProperty.CALENDAR_CONNECTED,
@@ -118,7 +118,7 @@ class SettingsViewModel @Inject constructor(
             userPreferences.setCalendarConnected(false)
             analyticsLogger.logEvent(
                 AnalyticsEvents.SETTING_CALENDAR,
-                mapOf(AnalyticsEvents.Param.CONNECTED to false),
+                mapOf(AnalyticsEvents.Param.CONNECTED to false.toString()),
             )
             analyticsLogger.setUserProperty(
                 AnalyticsEvents.UserProperty.CALENDAR_CONNECTED,
@@ -134,8 +134,8 @@ class SettingsViewModel @Inject constructor(
             analyticsLogger.logEvent(
                 AnalyticsEvents.SETTING_NIGHT_REVIEW,
                 mapOf(
-                    AnalyticsEvents.Param.HOUR to hour,
-                    AnalyticsEvents.Param.MINUTE to minute,
+                    AnalyticsEvents.Param.HOUR to hour.toString(),
+                    AnalyticsEvents.Param.MINUTE to minute.toString(),
                 ),
             )
             analyticsLogger.setUserProperty(
@@ -150,7 +150,7 @@ class SettingsViewModel @Inject constructor(
             userPreferences.setNagInterval(minutes)
             analyticsLogger.logEvent(
                 AnalyticsEvents.SETTING_NAG_INTERVAL,
-                mapOf(AnalyticsEvents.Param.MINUTES to minutes),
+                mapOf(AnalyticsEvents.Param.MINUTES to minutes.toString()),
             )
             analyticsLogger.setUserProperty(
                 AnalyticsEvents.UserProperty.NAG_INTERVAL_MIN, minutes.toString(),
@@ -262,7 +262,7 @@ class SettingsViewModel @Inject constructor(
             }
             analyticsLogger.logEvent(
                 AnalyticsEvents.SETTING_QUICK_CAPTURE,
-                mapOf(AnalyticsEvents.Param.ENABLED to enabled),
+                mapOf(AnalyticsEvents.Param.ENABLED to enabled.toString()),
             )
             analyticsLogger.setUserProperty(
                 AnalyticsEvents.UserProperty.QUICK_CAPTURE_ENABLED, enabled.toString(),
@@ -275,7 +275,7 @@ class SettingsViewModel @Inject constructor(
             userPreferences.setAnonymousLogCollection(enabled)
             analyticsLogger.logEvent(
                 AnalyticsEvents.SETTING_LOG_COLLECTION,
-                mapOf(AnalyticsEvents.Param.ENABLED to enabled),
+                mapOf(AnalyticsEvents.Param.ENABLED to enabled.toString()),
             )
             analyticsLogger.setUserProperty(
                 AnalyticsEvents.UserProperty.LOG_COLLECTION_ENABLED, enabled.toString(),
@@ -288,7 +288,7 @@ class SettingsViewModel @Inject constructor(
             AnalyticsEvents.PERMISSION_RESULT,
             mapOf(
                 AnalyticsEvents.Param.TYPE to type,
-                AnalyticsEvents.Param.GRANTED to granted,
+                AnalyticsEvents.Param.GRANTED to granted.toString(),
             ),
         )
     }
