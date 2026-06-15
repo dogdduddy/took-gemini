@@ -43,7 +43,7 @@ class CalendarApiClient @Inject constructor(
     fun isConnected(): Boolean =
         GoogleSignIn.getLastSignedInAccount(context)
             ?.grantedScopes
-            ?.any { it.scopeUri == CalendarScopes.CALENDAR } == true
+            ?.any { it.scopeUri.isCalendarWriteScope() } == true
 
     fun getConnectedAccountName(): String? =
         GoogleSignIn.getLastSignedInAccount(context)?.email
@@ -55,7 +55,7 @@ class CalendarApiClient @Inject constructor(
         val builder = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail()
             .requestScopes(
-                com.google.android.gms.common.api.Scope(CalendarScopes.CALENDAR)
+                com.google.android.gms.common.api.Scope(CalendarScopes.CALENDAR_EVENTS)
             )
         if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()) {
             builder.requestIdToken(BuildConfig.GOOGLE_WEB_CLIENT_ID)
@@ -87,7 +87,7 @@ class CalendarApiClient @Inject constructor(
             )
         }
 
-        val hasCalendarScope = account.grantedScopes.any { it.scopeUri == CalendarScopes.CALENDAR }
+        val hasCalendarScope = account.grantedScopes.any { it.scopeUri.isCalendarWriteScope() }
         if (!hasCalendarScope) {
             return CalendarConnectionResult(
                 connected = false,
@@ -124,7 +124,7 @@ class CalendarApiClient @Inject constructor(
             ?: error("Google account not signed in")
 
         val cred = GoogleAccountCredential.usingOAuth2(
-            context, listOf(CalendarScopes.CALENDAR)
+            context, listOf(CalendarScopes.CALENDAR_EVENTS)
         ).also { it.selectedAccount = account.account }
 
         val service = Calendar.Builder(
@@ -166,7 +166,7 @@ class CalendarApiClient @Inject constructor(
         try {
             val account = GoogleSignIn.getLastSignedInAccount(context) ?: return@withContext false
             val cred = GoogleAccountCredential.usingOAuth2(
-                context, listOf(CalendarScopes.CALENDAR)
+                context, listOf(CalendarScopes.CALENDAR_EVENTS)
             ).also { it.selectedAccount = account.account }
 
             val service = Calendar.Builder(
@@ -181,6 +181,14 @@ class CalendarApiClient @Inject constructor(
             false
         }
     }
+
+    /**
+     * 캘린더 이벤트 쓰기 권한 보유 여부.
+     * 앱은 calendar.events 스코프만 요청하지만, 과거 전체 calendar 스코프를
+     * 이미 허용한 사용자/테스터도 "연결됨"으로 인식하도록 둘 다 허용한다.
+     */
+    private fun String?.isCalendarWriteScope(): Boolean =
+        this == CalendarScopes.CALENDAR_EVENTS || this == CalendarScopes.CALENDAR
 
     private fun GoogleSignInAccount.toGoogleIdentity(): GoogleIdentity {
         val claims = idToken?.decodeJwtPayload()
