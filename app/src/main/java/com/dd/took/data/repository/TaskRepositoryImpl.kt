@@ -200,8 +200,16 @@ class TaskRepositoryImpl @Inject constructor(
     }
 
     override suspend fun softDelete(id: Long) {
+        val calendarEventId = taskDao.getById(id)?.calendarEventId
         taskDao.softDelete(id)
         WidgetUpdater.update(context)
+
+        // 캘린더에 동기화된 이벤트가 있으면 비동기로 삭제 (UI/DB 작업을 막지 않음)
+        if (calendarEventId != null) {
+            externalScope.launch {
+                deleteFromCalendar(id, calendarEventId)
+            }
+        }
     }
 
     override suspend fun restore(id: Long) {
@@ -274,6 +282,19 @@ class TaskRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             taskDao.updateCalendarSync(taskId, null, CalendarSyncStatus.FAILED.name)
+        }
+    }
+
+    /**
+     * 태스크에 연결된 캘린더 이벤트를 삭제한다.
+     * 캘린더 미연결이면 무시. 삭제 성공 시 DB의 동기화 정보를 비워
+     * 복원(undo) 시 이미 사라진 이벤트를 참조하지 않게 한다.
+     */
+    suspend fun deleteFromCalendar(taskId: Long, eventId: String) {
+        if (!calendarApiClient.isConnected()) return
+        val deleted = calendarApiClient.deleteEvent(eventId)
+        if (deleted) {
+            taskDao.updateCalendarSync(taskId, null, CalendarSyncStatus.DISABLED.name)
         }
     }
 }
