@@ -188,7 +188,7 @@ class CalendarApiClient @Inject constructor(
      * 이미 허용한 사용자/테스터도 "연결됨"으로 인식하도록 둘 다 허용한다.
      */
     private fun String?.isCalendarWriteScope(): Boolean =
-        this == CalendarScopes.CALENDAR_EVENTS || this == CalendarScopes.CALENDAR
+        this == CalendarScopes.CALENDAR_EVENTS
 
     private fun GoogleSignInAccount.toGoogleIdentity(): GoogleIdentity {
         val claims = idToken?.decodeJwtPayload()
