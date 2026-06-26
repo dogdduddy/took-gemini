@@ -365,6 +365,7 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
                 is CaptureFeedback.Buffered -> MaterialTheme.colorScheme.tertiaryContainer
                 is CaptureFeedback.ScheduledRecurring -> MaterialTheme.colorScheme.secondaryContainer
                 is CaptureFeedback.ScheduledWithPremiumHint -> MaterialTheme.colorScheme.secondaryContainer
+                is CaptureFeedback.MultiScheduled -> MaterialTheme.colorScheme.secondaryContainer
                 is CaptureFeedback.BufferedWithCalendarHint -> MaterialTheme.colorScheme.tertiaryContainer
                 is CaptureFeedback.BufferedWithPremiumCalendarHint -> MaterialTheme.colorScheme.tertiaryContainer
             }
@@ -383,6 +384,8 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
                     "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 알림 ${RelativeDateFormatter.format(feedback.scheduledAt)}"
                 is CaptureFeedback.ScheduledWithPremiumHint ->
                     "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}\n${feedback.hintMessage}"
+                is CaptureFeedback.MultiScheduled ->
+                    "🔁 ${feedback.recurrenceDescription ?: "여러 요일"} 일정 ${feedback.count}개 등록했어요"
                 is CaptureFeedback.BufferedWithCalendarHint ->
                     "📋 ${feedback.title} — 나중에로 옮겼어요\n${feedback.hint}"
                 is CaptureFeedback.BufferedWithPremiumCalendarHint ->

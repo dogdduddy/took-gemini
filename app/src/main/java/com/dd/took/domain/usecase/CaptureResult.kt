@@ -17,6 +17,15 @@ sealed class CaptureResult {
         val recurrenceDescription: String,
     ) : CaptureResult()
 
+    /** 다중 요일 입력으로 여러 task가 한 번에 등록됨 */
+    data class MultiScheduled(
+        val ids: List<Long>,
+        val title: String,
+        val scheduledTimes: List<Long>,
+        val recurring: Boolean,
+        val recurrenceDescription: String?,
+    ) : CaptureResult()
+
     /** 반복 감지되었지만 프리미엄이 아니라 단발성으로 저장됨 */
     data class ScheduledWithPremiumHint(
         val id: Long,

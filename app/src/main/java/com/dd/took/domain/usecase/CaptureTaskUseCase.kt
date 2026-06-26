@@ -1,5 +1,6 @@
 package com.dd.took.domain.usecase
 
+import android.util.Log
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.analytics.AnalyticsEvents
@@ -22,6 +23,7 @@ import com.dd.tookparser.LifeSegmentResolver
 import com.dd.tookparser.PlusFeature
 import com.dd.tookparser.RecurrenceRule
 import com.dd.tookparser.RecurrenceType
+import com.dd.tookparser.ScheduledOccurrence
 import com.dd.tookparser.TimeParseResult
 import com.dd.tookparser.TimeParser
 import com.dd.tookparser.triggeredPlusFeatures
@@ -90,6 +92,7 @@ class CaptureTaskUseCase @Inject constructor(
         } else null
 
         var parseResult: TimeParseResult = timeParser.parse(trimmed, segmentResolver, calendarResolver)
+        Log.d("ParserResult", "$parseResult")
         var parserUsed = ParserType.LOCAL
         // NeedsFallback에서 감지된 features를 누적: 폴백 후 덮어쓰이지 않도록
         var accumulatedPlusFeatures: Set<PlusFeature> = parseResult.triggeredPlusFeatures()
@@ -135,7 +138,7 @@ class CaptureTaskUseCase @Inject constructor(
         val effectiveRule = if (detectedRule != null && !isPremium) null else detectedRule
 
         val result: CaptureResult = when (val pr = parseResult) {
-            is TimeParseResult.Scheduled -> {
+            is TimeParseResult.Scheduled -> if (pr.additionalOccurrences.isEmpty()) {
                 val isPast = pr.scheduledAt <= System.currentTimeMillis()
                 val recurrenceGroupId = if (effectiveRule != null) UUID.randomUUID().toString() else null
                 val id = if (isPast) {
@@ -187,6 +190,60 @@ class CaptureTaskUseCase @Inject constructor(
                     else ->
                         CaptureResult.Scheduled(id, pr.title, pr.scheduledAt)
                 }
+            } else {
+                val allOccurrences = listOf(
+                    ScheduledOccurrence(pr.scheduledAt, pr.recurrenceRule)
+                ) + pr.additionalOccurrences
+
+                val recurring = allOccurrences.any { it.recurrenceRule != null }
+                val groupId = if (recurring) UUID.randomUUID().toString() else null
+
+                val createdIds = allOccurrences.map { occ ->
+                    val isPast = occ.scheduledAt <= System.currentTimeMillis()
+                    if (isPast) {
+                        taskRepository.saveCompletedScheduled(
+                            rawInput = trimmed,
+                            parsedTitle = pr.title,
+                            scheduledAt = occ.scheduledAt,
+                            parserType = parserUsed,
+                            recurrenceRule = occ.recurrenceRule,
+                            recurrenceGroupId = groupId,
+                        )
+                    } else {
+                        taskRepository.saveScheduled(
+                            rawInput = trimmed,
+                            parsedTitle = pr.title,
+                            scheduledAt = occ.scheduledAt,
+                            parserType = parserUsed,
+                            recurrenceRule = occ.recurrenceRule,
+                            recurrenceGroupId = groupId,
+                        )
+                    }
+                }
+
+                parserAnalyticsRepository.logParseSuccess(
+                    rawInput = trimmed,
+                    parsedTitle = pr.title,
+                    matchedSegment = null,
+                    matchedPattern = null,
+                    scheduledAt = allOccurrences.minOf { it.scheduledAt },
+                    hasRecurrence = recurring,
+                )
+
+                val recurrenceDescription = if (recurring) {
+                    val allDays = allOccurrences.mapNotNull { it.recurrenceRule }
+                        .flatMap { it.daysOfWeek }.toSet()
+                    allOccurrences.firstNotNullOfOrNull { it.recurrenceRule }
+                        ?.let { describeRecurrence(it.copy(daysOfWeek = allDays)) }
+                } else null
+
+                CaptureResult.MultiScheduled(
+                    ids = createdIds,
+                    title = pr.title,
+                    scheduledTimes = allOccurrences.map { it.scheduledAt },
+                    recurring = recurring,
+                    recurrenceDescription = recurrenceDescription,
+                )
             }
             is TimeParseResult.BufferedWithHint -> {
                 val id = taskRepository.saveBuffered(
@@ -241,6 +298,7 @@ class CaptureTaskUseCase @Inject constructor(
                     is CaptureResult.Buffered -> result.title
                     is CaptureResult.ScheduledRecurring -> result.title
                     is CaptureResult.ScheduledWithPremiumHint -> result.title
+                    is CaptureResult.MultiScheduled -> result.title
                     is CaptureResult.BufferedWithCalendarHint -> result.title
                     is CaptureResult.BufferedWithPremiumCalendarHint -> result.title
                     is CaptureResult.Empty -> ""
@@ -248,7 +306,8 @@ class CaptureTaskUseCase @Inject constructor(
                 hadTimeInfo = result is CaptureResult.Scheduled
                     || result is CaptureResult.CompletedScheduled
                     || result is CaptureResult.ScheduledRecurring
-                    || result is CaptureResult.ScheduledWithPremiumHint,
+                    || result is CaptureResult.ScheduledWithPremiumHint
+                    || result is CaptureResult.MultiScheduled,
                 parserUsed = parserUsed,
                 parseDurationMs = parseDuration,
             )
@@ -262,6 +321,7 @@ class CaptureTaskUseCase @Inject constructor(
                 is CaptureResult.CompletedScheduled -> result.scheduledAt
                 is CaptureResult.ScheduledRecurring -> result.scheduledAt
                 is CaptureResult.ScheduledWithPremiumHint -> result.scheduledAt
+                is CaptureResult.MultiScheduled -> result.scheduledTimes.minOrNull()
                 else -> null
             }
             val resultType = when (result) {
@@ -269,6 +329,7 @@ class CaptureTaskUseCase @Inject constructor(
                 is CaptureResult.CompletedScheduled -> "scheduled_past"
                 is CaptureResult.ScheduledRecurring -> "recurring"
                 is CaptureResult.ScheduledWithPremiumHint -> "premium_hint"
+                is CaptureResult.MultiScheduled -> if (result.recurring) "recurring_multi" else "multi"
                 is CaptureResult.Buffered -> "buffered"
                 is CaptureResult.BufferedWithCalendarHint -> "calendar_hint"
                 is CaptureResult.BufferedWithPremiumCalendarHint -> "premium_calendar_hint"
@@ -343,6 +404,16 @@ class CaptureTaskUseCase @Inject constructor(
                 plusSubscriptionRepository.recordPlusUsageEvent(
                     type = PlusUsageEventType.RECURRING_EVENT_ADDED,
                 )
+            }
+            is CaptureResult.MultiScheduled -> {
+                plusSubscriptionRepository.recordPlusUsageEvent(
+                    type = PlusUsageEventType.TIME_PARSED_SUCCESS,
+                )
+                if (result.recurring) {
+                    plusSubscriptionRepository.recordPlusUsageEvent(
+                        type = PlusUsageEventType.RECURRING_EVENT_ADDED,
+                    )
+                }
             }
             is CaptureResult.Buffered, is CaptureResult.BufferedWithCalendarHint -> {
                 plusSubscriptionRepository.recordPlusUsageEvent(

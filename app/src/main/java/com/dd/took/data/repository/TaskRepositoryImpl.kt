@@ -18,6 +18,7 @@ import com.dd.tookparser.RecurrenceCalculator
 import com.dd.tookparser.RecurrenceRule
 import com.dd.took.widget.WidgetUpdater
 import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -174,9 +175,13 @@ class TaskRepositoryImpl @Inject constructor(
 
         // 반복 태스크면 다음 인스턴스 자동 생성
         if (task?.recurrenceRule != null) {
+            val nowInstant = Clock.System.now()
+            val anchor = task.scheduledAt
+                ?.let { maxOf(Instant.fromEpochMilliseconds(it), nowInstant) }
+                ?: nowInstant
             val nextScheduledAt = RecurrenceCalculator.nextOccurrence(
                 task.recurrenceRule,
-                Clock.System.now(),
+                anchor,
             )
             val nextId = taskDao.insert(
                 TaskEntity(

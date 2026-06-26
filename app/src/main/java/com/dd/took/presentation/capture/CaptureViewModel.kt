@@ -113,6 +113,10 @@ class CaptureViewModel @Inject constructor(
                         CaptureFeedback.ScheduledWithPremiumHint(
                             result.title, result.scheduledAt, result.hintMessage,
                         )
+                    is CaptureResult.MultiScheduled ->
+                        CaptureFeedback.MultiScheduled(
+                            result.title, result.scheduledTimes.size, result.recurrenceDescription,
+                        )
                     is CaptureResult.BufferedWithCalendarHint ->
                         CaptureFeedback.BufferedWithCalendarHint(result.title, result.hint)
                     is CaptureResult.BufferedWithPremiumCalendarHint ->

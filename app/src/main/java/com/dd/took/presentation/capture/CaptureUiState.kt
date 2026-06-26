@@ -33,6 +33,13 @@ sealed class CaptureFeedback {
         val hintMessage: String,
     ) : CaptureFeedback()
 
+    /** 다중 요일 입력으로 여러 일정이 한 번에 등록됨 */
+    data class MultiScheduled(
+        val title: String,
+        val count: Int,
+        val recurrenceDescription: String?,
+    ) : CaptureFeedback()
+
     data class BufferedWithCalendarHint(
         val title: String,
         val hint: String,

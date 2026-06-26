@@ -48,6 +48,7 @@ class QuickCaptureReceiver : BroadcastReceiver() {
                     is CaptureResult.Buffered -> "\"${result.title}\" 나중에로 옮겼어요"
                     is CaptureResult.ScheduledRecurring -> "\"${result.title}\" 반복 등록됨"
                     is CaptureResult.ScheduledWithPremiumHint -> "\"${result.title}\" 등록됨"
+                    is CaptureResult.MultiScheduled -> "\"${result.title}\" 일정 ${result.scheduledTimes.size}개 등록됨"
                     is CaptureResult.BufferedWithCalendarHint -> "\"${result.title}\" 나중에로 옮겼어요"
                     is CaptureResult.BufferedWithPremiumCalendarHint -> "\"${result.title}\" 나중에로 옮겼어요"
                     is CaptureResult.Empty -> "입력이 비어있어요"
