@@ -101,6 +101,18 @@ private val HELP_DATA: Map<HelpCategory, List<HelpSection>> = mapOf(
     ),
     HelpCategory.Recur to listOf(
         HelpSection(
+            "여러 요일 한 번에", false, listOf(
+                HelpExample("\"금, 토, 일 밤 11시 마감 점검\"", "금·토·일 각각 등록"),
+                HelpExample("\"매주 월, 수, 금 헬스\"", "매주 월·수·금 반복"),
+            ),
+        ),
+        HelpSection(
+            "평일 / 주말", false, listOf(
+                HelpExample("\"평일 9시 영양제\"", "월~금 5개 등록"),
+                HelpExample("\"주말마다 대청소\"", "매주 토·일 반복"),
+            ),
+        ),
+        HelpSection(
             "주 반복", false, listOf(
                 HelpExample("\"매주 월요일 헬스\"", "매주 월요일 반복"),
                 HelpExample("\"매주 금요일 회식\"", "매주 금요일 반복"),
