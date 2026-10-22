@@ -76,6 +76,7 @@ fun TimeScrollPicker(
             selectedIndex = hourIndex,
             onSelectedChange = { hourIndex = it; emitTime() },
             modifier = Modifier.weight(1f),
+            cyclic = true,
         )
 
         Text(
@@ -90,6 +91,7 @@ fun TimeScrollPicker(
             selectedIndex = minuteIndex,
             onSelectedChange = { minuteIndex = it; emitTime() },
             modifier = Modifier.weight(1f),
+            cyclic = true,
         )
     }
 }
