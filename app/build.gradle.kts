@@ -21,7 +21,7 @@ fun buildConfigString(value: String?): String = "\"${value.orEmpty().replace("\\
 
 android {
     namespace = "com.dd.took"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.dd.took"
@@ -29,6 +29,7 @@ android {
         targetSdk = 35
         versionCode = 10
         versionName = "1.0.8"
+        targetSdk = 36
         buildConfigField("String", "PARSER_VERSION", "\"${libs.versions.tookParser.get()}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
