@@ -85,6 +85,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureScreen(
+    onNavigateToSchedule: () -> Unit = {},
     viewModel: CaptureViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -160,6 +161,7 @@ fun CaptureScreen(
                     isExpanded = uiState.isUpcomingExpanded,
                     onToggle = viewModel::toggleUpcoming,
                     onTaskTap = { viewModel.showSnoozeSheet(it) },
+                    onViewAll = onNavigateToSchedule,
                 )
             }
 
@@ -302,7 +304,9 @@ fun CaptureScreen(
 
     // 오버레이: 시간 재설정 바텀시트
     uiState.rescheduleSheetTaskId?.let { taskId ->
+        val rescheduleTask = (uiState.recentTasks + uiState.upcomingTasks).find { it.id == taskId }
         DateTimePickerSheet(
+            initialMillis = rescheduleTask?.scheduledAt,
             onDismiss = viewModel::dismissRescheduleSheet,
             onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
         )

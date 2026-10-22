@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
@@ -41,6 +43,7 @@ fun UpcomingCard(
     isExpanded: Boolean,
     onToggle: () -> Unit,
     onTaskTap: (Long) -> Unit,
+    onViewAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (tasks.isEmpty() && beyondCount == 0) return
@@ -112,14 +115,26 @@ fun UpcomingCard(
                     }
                 }
 
-                if (beyondCount > 0) {
+                // 7일 이후 일정은 이 카드에 나오지 않으므로 전체 일정 화면으로 이어 준다
+                HorizontalDivider(color = colors.border, modifier = Modifier.padding(top = 4.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onViewAll)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        text = "외 ${beyondCount}개",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSec,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                        text = if (beyondCount > 0) "전체 일정 보기 · 7일 이후 ${beyondCount}개" else "전체 일정 보기",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.accentDark,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.accentDark,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

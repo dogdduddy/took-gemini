@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
                 val showBottomBar = currentRoute !in listOf(
                     Screen.Onboarding.route,
                     Screen.Help.route,
+                    Screen.Schedule.route,
                 )
 
                 // 앱이 새로 실행될 때(onCreate) 딥링크 처리
