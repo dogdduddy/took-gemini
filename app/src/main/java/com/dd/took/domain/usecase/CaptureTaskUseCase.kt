@@ -149,6 +149,7 @@ class CaptureTaskUseCase @Inject constructor(
                         parserType = parserUsed,
                         recurrenceRule = effectiveRule,
                         recurrenceGroupId = recurrenceGroupId,
+                        durationMinutes = pr.durationMinutes,
                     )
                 } else {
                     taskRepository.saveScheduled(
@@ -158,8 +159,11 @@ class CaptureTaskUseCase @Inject constructor(
                         parserType = parserUsed,
                         recurrenceRule = effectiveRule,
                         recurrenceGroupId = recurrenceGroupId,
+                        durationMinutes = pr.durationMinutes,
                     )
                 }
+                // 알림 오프셋은 저장하지 않고 제안만 전달 (지난 일정이면 제안하지 않음)
+                val leadSuggestion = pr.suggestedLeadOffsetMinutes.takeIf { !isPast }
 
                 parserAnalyticsRepository.logParseSuccess(
                     rawInput = trimmed,
@@ -179,6 +183,8 @@ class CaptureTaskUseCase @Inject constructor(
                             title = pr.title,
                             scheduledAt = pr.scheduledAt,
                             hintMessage = "반복 일정은 프리미엄 기능이에요. 이번만 단발성으로 등록했어요.",
+                            durationMinutes = pr.durationMinutes,
+                            suggestedLeadOffsetMinutes = leadSuggestion,
                         )
                     effectiveRule != null ->
                         CaptureResult.ScheduledRecurring(
@@ -186,13 +192,22 @@ class CaptureTaskUseCase @Inject constructor(
                             title = pr.title,
                             scheduledAt = pr.scheduledAt,
                             recurrenceDescription = describeRecurrence(effectiveRule),
+                            durationMinutes = pr.durationMinutes,
+                            suggestedLeadOffsetMinutes = leadSuggestion,
                         )
                     else ->
-                        CaptureResult.Scheduled(id, pr.title, pr.scheduledAt)
+                        CaptureResult.Scheduled(
+                            id = id,
+                            title = pr.title,
+                            scheduledAt = pr.scheduledAt,
+                            durationMinutes = pr.durationMinutes,
+                            suggestedLeadOffsetMinutes = leadSuggestion,
+                        )
                 }
             } else {
+                // 앵커 분리 일정은 조각마다 제목이 있다 (null이면 부모 제목)
                 val allOccurrences = listOf(
-                    ScheduledOccurrence(pr.scheduledAt, pr.recurrenceRule)
+                    ScheduledOccurrence(pr.scheduledAt, pr.recurrenceRule, pr.title)
                 ) + pr.additionalOccurrences
 
                 val recurring = allOccurrences.any { it.recurrenceRule != null }
@@ -200,23 +215,26 @@ class CaptureTaskUseCase @Inject constructor(
 
                 val createdIds = allOccurrences.map { occ ->
                     val isPast = occ.scheduledAt <= System.currentTimeMillis()
+                    val occTitle = occ.title ?: pr.title
                     if (isPast) {
                         taskRepository.saveCompletedScheduled(
                             rawInput = trimmed,
-                            parsedTitle = pr.title,
+                            parsedTitle = occTitle,
                             scheduledAt = occ.scheduledAt,
                             parserType = parserUsed,
                             recurrenceRule = occ.recurrenceRule,
                             recurrenceGroupId = groupId,
+                            durationMinutes = pr.durationMinutes,
                         )
                     } else {
                         taskRepository.saveScheduled(
                             rawInput = trimmed,
-                            parsedTitle = pr.title,
+                            parsedTitle = occTitle,
                             scheduledAt = occ.scheduledAt,
                             parserType = parserUsed,
                             recurrenceRule = occ.recurrenceRule,
                             recurrenceGroupId = groupId,
+                            durationMinutes = pr.durationMinutes,
                         )
                     }
                 }
@@ -243,6 +261,8 @@ class CaptureTaskUseCase @Inject constructor(
                     scheduledTimes = allOccurrences.map { it.scheduledAt },
                     recurring = recurring,
                     recurrenceDescription = recurrenceDescription,
+                    durationMinutes = pr.durationMinutes,
+                    suggestedLeadOffsetMinutes = pr.suggestedLeadOffsetMinutes,
                 )
             }
             is TimeParseResult.BufferedWithHint -> {
@@ -455,7 +475,8 @@ class CaptureTaskUseCase @Inject constructor(
                     else -> "$prefix ${dayNames.joinToString("·")}요일"
                 }
             }
-            RecurrenceType.MONTHLY -> "매달 ${rule.dayOfMonth}일"
+            RecurrenceType.MONTHLY ->
+                if (rule.dayOfMonth >= 31) "매달 말일" else "매달 ${rule.dayOfMonth}일"
         }
     }
 }

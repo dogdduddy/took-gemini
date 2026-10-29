@@ -11,6 +11,7 @@ import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.PlusUsageEventType
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.domain.model.alarmTimeOf
 import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.notification.NagScheduler
@@ -62,6 +63,8 @@ class TaskRepositoryImpl @Inject constructor(
         parserType: ParserType,
         recurrenceRule: RecurrenceRule?,
         recurrenceGroupId: String?,
+        durationMinutes: Int?,
+        leadOffsetMinutes: Int?,
     ): Long {
         // 1단계: 로컬 DB INSERT (동기, 즉시)
         val taskId = taskDao.insert(
@@ -74,15 +77,17 @@ class TaskRepositoryImpl @Inject constructor(
                 calendarSyncStatus = CalendarSyncStatus.PENDING,
                 recurrenceRule = recurrenceRule,
                 recurrenceGroupId = recurrenceGroupId,
+                durationMinutes = durationMinutes,
+                leadOffsetMinutes = leadOffsetMinutes,
             )
         )
 
-        // 2단계: 내부 집요한 알림 예약 (동기, AlarmManager 즉시 등록)
-        NagScheduler.scheduleNag(context, taskId, scheduledAt)
+        // 2단계: 내부 집요한 알림 예약 (동기, AlarmManager 즉시 등록) — 알림 오프셋 반영
+        NagScheduler.scheduleNag(context, taskId, alarmTimeOf(scheduledAt, leadOffsetMinutes))
 
-        // 3단계: Google Calendar 이벤트 생성 (비동기, 실패 허용)
+        // 3단계: Google Calendar 이벤트 생성 (비동기, 실패 허용) — 캘린더는 일정 시각 기준
         externalScope.launch {
-            syncToCalendar(taskId, parsedTitle, scheduledAt)
+            syncToCalendar(taskId, parsedTitle, scheduledAt, durationMinutes)
         }
 
         WidgetUpdater.update(context)
@@ -96,6 +101,7 @@ class TaskRepositoryImpl @Inject constructor(
         parserType: ParserType,
         recurrenceRule: RecurrenceRule?,
         recurrenceGroupId: String?,
+        durationMinutes: Int?,
     ): Long {
         val taskId = taskDao.insert(
             TaskEntity(
@@ -108,6 +114,7 @@ class TaskRepositoryImpl @Inject constructor(
                 calendarSyncStatus = CalendarSyncStatus.DISABLED,
                 recurrenceRule = recurrenceRule,
                 recurrenceGroupId = recurrenceGroupId,
+                durationMinutes = durationMinutes,
             )
         )
 
@@ -142,14 +149,14 @@ class TaskRepositoryImpl @Inject constructor(
     override suspend fun updateToScheduled(id: Long, scheduledAt: Long) {
         // 1단계: DB 상태 업데이트 (BUFFERED → SCHEDULED, calendarSyncStatus = PENDING)
         taskDao.updateToScheduled(id, scheduledAt)
+        val task = taskDao.getById(id)
 
-        // 2단계: 내부 집요한 알림 예약 (동기, 즉시)
-        NagScheduler.scheduleNag(context, id, scheduledAt)
+        // 2단계: 내부 집요한 알림 예약 (동기, 즉시) — 알림 오프셋 반영
+        NagScheduler.scheduleNag(context, id, alarmTimeOf(scheduledAt, task?.leadOffsetMinutes))
 
         // 3단계: Google Calendar 이벤트 생성 (비동기, 실패 허용)
-        val task = taskDao.getById(id)
         externalScope.launch {
-            task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt) }
+            task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt, it.durationMinutes) }
         }
 
         WidgetUpdater.update(context)
@@ -157,12 +164,12 @@ class TaskRepositoryImpl @Inject constructor(
 
     override suspend fun reschedule(id: Long, scheduledAt: Long) {
         taskDao.rescheduleTask(id, scheduledAt)
-
-        NagScheduler.scheduleNag(context, id, scheduledAt)
-
         val task = taskDao.getById(id)
+
+        NagScheduler.scheduleNag(context, id, alarmTimeOf(scheduledAt, task?.leadOffsetMinutes))
+
         externalScope.launch {
-            task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt) }
+            task?.let { syncToCalendar(id, it.parsedTitle, scheduledAt, it.durationMinutes) }
         }
 
         WidgetUpdater.update(context)
@@ -193,11 +200,15 @@ class TaskRepositoryImpl @Inject constructor(
                     recurrenceRule = task.recurrenceRule,
                     recurrenceGroupId = task.recurrenceGroupId,
                     calendarSyncStatus = CalendarSyncStatus.PENDING,
+                    leadOffsetMinutes = task.leadOffsetMinutes,
+                    durationMinutes = task.durationMinutes,
                 )
             )
-            NagScheduler.scheduleNag(context, nextId, nextScheduledAt)
+            NagScheduler.scheduleNag(
+                context, nextId, alarmTimeOf(nextScheduledAt, task.leadOffsetMinutes),
+            )
             externalScope.launch {
-                syncToCalendar(nextId, task.parsedTitle, nextScheduledAt)
+                syncToCalendar(nextId, task.parsedTitle, nextScheduledAt, task.durationMinutes)
             }
         }
 
@@ -251,6 +262,20 @@ class TaskRepositoryImpl @Inject constructor(
         taskDao.updateTitle(id, title)
     }
 
+    override suspend fun updateLeadOffset(id: Long, leadOffsetMinutes: Int?) {
+        taskDao.updateLeadOffset(id, leadOffsetMinutes)
+        val task = taskDao.getById(id) ?: return
+        val scheduledAt = task.scheduledAt ?: return
+        if (task.status != TaskStatus.SCHEDULED) return
+        // 스누즈 중이면 사용자가 정한 재알림 시각을 유지
+        val snoozeUntil = task.snoozeUntil
+        if (snoozeUntil != null && snoozeUntil > System.currentTimeMillis()) return
+        val now = System.currentTimeMillis()
+        val alarmAt = alarmTimeOf(scheduledAt, leadOffsetMinutes)
+        // 알림 시각이 이미 지났으면 곧바로 알린다
+        NagScheduler.scheduleNag(context, id, if (alarmAt <= now) now + 1_000L else alarmAt)
+    }
+
     override suspend fun stopRecurrence(taskId: Long) {
         taskDao.removeRecurrence(taskId)
     }
@@ -272,13 +297,18 @@ class TaskRepositoryImpl @Inject constructor(
      * 캘린더 동기화를 시도하고 결과를 DB에 반영한다.
      * 연결 안 됨 → DISABLED, 성공 → SYNCED, 실패 → FAILED (RetryWorker가 재시도)
      */
-    suspend fun syncToCalendar(taskId: Long, title: String, scheduledAt: Long) {
+    suspend fun syncToCalendar(
+        taskId: Long,
+        title: String,
+        scheduledAt: Long,
+        durationMinutes: Int? = null,
+    ) {
         if (!calendarApiClient.isConnected()) {
             taskDao.updateCalendarSync(taskId, null, CalendarSyncStatus.DISABLED.name)
             return
         }
         try {
-            val eventId = calendarApiClient.createEvent(title, scheduledAt)
+            val eventId = calendarApiClient.createEvent(title, scheduledAt, durationMinutes)
             taskDao.updateCalendarSync(taskId, eventId, CalendarSyncStatus.SYNCED.name)
             runCatching {
                 plusSubscriptionRepository.recordPlusUsageEvent(

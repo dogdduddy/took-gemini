@@ -14,6 +14,8 @@ interface TaskRepository {
         parserType: ParserType,
         recurrenceRule: RecurrenceRule? = null,
         recurrenceGroupId: String? = null,
+        durationMinutes: Int? = null,
+        leadOffsetMinutes: Int? = null,
     ): Long
     suspend fun saveCompletedScheduled(
         rawInput: String,
@@ -22,6 +24,7 @@ interface TaskRepository {
         parserType: ParserType,
         recurrenceRule: RecurrenceRule? = null,
         recurrenceGroupId: String? = null,
+        durationMinutes: Int? = null,
     ): Long
 
     fun getBufferedTasks(): Flow<List<Task>>
@@ -46,6 +49,9 @@ interface TaskRepository {
     fun getUpcomingCountBeyond(withinDays: Int = 7): Flow<Int>
 
     suspend fun updateTitle(id: Long, title: String)
+
+    /** 알림 오프셋 저장 후 알림 재스케줄. null이면 일정 시각에 알림 */
+    suspend fun updateLeadOffset(id: Long, leadOffsetMinutes: Int?)
 
     /** 반복 중단: recurrenceRule 삭제 (현재 태스크는 단발성으로 유지) */
     suspend fun stopRecurrence(taskId: Long)

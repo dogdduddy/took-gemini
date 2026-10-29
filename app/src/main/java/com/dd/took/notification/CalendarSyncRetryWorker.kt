@@ -29,7 +29,7 @@ class CalendarSyncRetryWorker @AssistedInject constructor(
 
         failedTasks.forEach { task ->
             val scheduledAt = task.scheduledAt ?: return@forEach
-            taskRepository.syncToCalendar(task.id, task.parsedTitle, scheduledAt)
+            taskRepository.syncToCalendar(task.id, task.parsedTitle, scheduledAt, task.durationMinutes)
         }
 
         return Result.success()

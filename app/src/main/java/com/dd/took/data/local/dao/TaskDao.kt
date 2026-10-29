@@ -45,6 +45,9 @@ interface TaskDao {
     """)
     fun getRecentTasks(limit: Int, todayStart: Long, tomorrowStart: Long): Flow<List<TaskEntity>>
 
+    @Query("UPDATE tasks SET lead_offset_minutes = :leadOffsetMinutes WHERE id = :id")
+    suspend fun updateLeadOffset(id: Long, leadOffsetMinutes: Int?)
+
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TaskEntity?
 

@@ -119,7 +119,11 @@ class CalendarApiClient @Inject constructor(
      * 뇌 버퍼가 자체 집요한 알림을 보내므로 캘린더 기본 알림은 비활성화한다.
      * @throws Exception 네트워크 오류 또는 API 오류 시 — 호출 측에서 catch해야 함
      */
-    suspend fun createEvent(title: String, startTimeMs: Long): String = withContext(Dispatchers.IO) {
+    suspend fun createEvent(
+        title: String,
+        startTimeMs: Long,
+        durationMinutes: Int? = null,
+    ): String = withContext(Dispatchers.IO) {
         val account = GoogleSignIn.getLastSignedInAccount(context)
             ?: error("Google account not signed in")
 
@@ -136,8 +140,10 @@ class CalendarApiClient @Inject constructor(
         val start = EventDateTime()
             .setDateTime(DateTime(startTimeMs))
             .setTimeZone("Asia/Seoul")
+        // 소요 시간이 있으면 시작+소요 시간, 없으면 기본 30분
+        val eventMinutes = durationMinutes?.takeIf { it > 0 } ?: 30
         val end = EventDateTime()
-            .setDateTime(DateTime(startTimeMs + 30 * 60 * 1000L)) // +30분
+            .setDateTime(DateTime(startTimeMs + eventMinutes * 60 * 1000L))
             .setTimeZone("Asia/Seoul")
 
         val event = Event()

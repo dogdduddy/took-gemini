@@ -29,4 +29,8 @@ data class TaskEntity(
     @ColumnInfo(name = "snooze_until") val snoozeUntil: Long? = null,
     @ColumnInfo(name = "recurrence_rule") val recurrenceRule: RecurrenceRule? = null,
     @ColumnInfo(name = "recurrence_group_id") val recurrenceGroupId: String? = null,
+    /** 일정 시각 대비 알림 오프셋(분). 음수 = 일정 전. null이면 일정 시각에 알림 */
+    @ColumnInfo(name = "lead_offset_minutes") val leadOffsetMinutes: Int? = null,
+    /** 소요 시간(분). 캘린더 이벤트 종료 시각 계산에 사용 */
+    @ColumnInfo(name = "duration_minutes") val durationMinutes: Int? = null,
 )

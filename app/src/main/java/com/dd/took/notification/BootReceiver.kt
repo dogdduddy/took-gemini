@@ -6,6 +6,7 @@ import android.content.Intent
 import com.dd.took.data.local.TookDatabase
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.domain.model.alarmTimeOf
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,9 +41,11 @@ class BootReceiver : BroadcastReceiver() {
                 scheduledTasks
                     .filter { it.status == TaskStatus.SCHEDULED && it.scheduledAt != null }
                     .forEach { task ->
-                        val scheduledAt = task.scheduledAt!!
+                        // 알림 오프셋 반영한 알림 시각 (스누즈 중이면 재알림 시각 우선)
+                        val alarmAt = task.snoozeUntil?.takeIf { it > now }
+                            ?: alarmTimeOf(task.scheduledAt!!, task.leadOffsetMinutes)
                         // 이미 지난 시간이면 즉시 nag
-                        val triggerAt = if (scheduledAt <= now) now + 1_000L else scheduledAt
+                        val triggerAt = if (alarmAt <= now) now + 1_000L else alarmAt
                         NagScheduler.scheduleNag(context, task.id, triggerAt)
                     }
 
