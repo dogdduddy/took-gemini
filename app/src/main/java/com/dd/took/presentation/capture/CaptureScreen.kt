@@ -165,6 +165,7 @@ fun CaptureScreen(
                             feedback = feedback,
                             leadSuggestion = uiState.leadSuggestion,
                             onApplyLeadSuggestion = viewModel::applyLeadSuggestion,
+                            onDeclineLeadSuggestion = viewModel::clearFeedback,
                         )
                     }
                 }
@@ -382,6 +383,7 @@ private fun FeedbackBanner(
     feedback: CaptureFeedback,
     leadSuggestion: LeadSuggestionUi? = null,
     onApplyLeadSuggestion: () -> Unit = {},
+    onDeclineLeadSuggestion: () -> Unit = {},
 ) {
     Card(
         colors = CardDefaults.cardColors(
@@ -428,11 +430,20 @@ private fun FeedbackBanner(
             style = MaterialTheme.typography.bodyMedium,
         )
         if (leadSuggestion != null) {
-            LeadSuggestionChip(
-                suggestion = leadSuggestion,
-                onClick = onApplyLeadSuggestion,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-            )
+            ) {
+                LeadSuggestionChip(
+                    suggestion = leadSuggestion,
+                    onClick = onApplyLeadSuggestion,
+                )
+                // 제안을 거절하면 일정 시각에 그대로 알리고 결과 카드를 닫는다
+                if (!leadSuggestion.confirmed) {
+                    LeadDeclineChip(onClick = onDeclineLeadSuggestion)
+                }
+            }
         }
     }
 }
@@ -471,6 +482,25 @@ private fun LeadSuggestionChip(
             disabledContainerColor = colors.bgCard,
             disabledLabelColor = colors.accentDark,
             disabledLeadingIconContentColor = colors.accent,
+        ),
+        border = null,
+        modifier = modifier,
+    )
+}
+
+/** 알림 시각 제안 옆의 "아니요" 칩. 제안 칩과 같은 높이 */
+@Composable
+private fun LeadDeclineChip(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalTookColors.current
+    AssistChip(
+        onClick = onClick,
+        label = { Text("아니요") },
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = colors.bgCard,
+            labelColor = colors.accentDark,
         ),
         border = null,
         modifier = modifier,
