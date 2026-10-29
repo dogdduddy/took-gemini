@@ -16,6 +16,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // 로컬 파서 검증용: publishToMavenLocal로 올린 took-parser를 JitPack보다 먼저 찾는다
+        mavenLocal()
         maven { url = uri("https://jitpack.io") }
     }
 }
