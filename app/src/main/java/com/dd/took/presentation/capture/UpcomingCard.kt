@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -30,11 +31,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dd.took.domain.model.Task
+import com.dd.took.domain.model.alarmAt
 import com.dd.took.presentation.common.theme.LocalTookColors
-import java.text.SimpleDateFormat
+import com.dd.took.util.TaskTimeLabels
+import com.dd.took.util.toDisplayTime
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun UpcomingCard(
@@ -145,9 +147,8 @@ fun UpcomingCard(
 @Composable
 private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
     val colors = LocalTookColors.current
-    val timeStr = task.scheduledAt?.let {
-        SimpleDateFormat("HH:mm", Locale.KOREA).format(Date(it))
-    } ?: ""
+    val timeStr = task.scheduledAt?.let { TaskTimeLabels.timeRange(it, task.durationMinutes) } ?: ""
+    val alarmAt = task.alarmAt().takeIf { task.leadOffsetMinutes != null }
 
     Row(
         modifier = Modifier
@@ -174,6 +175,34 @@ private fun UpcomingTaskRow(task: Task, onTap: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
+        )
+        if (alarmAt != null) {
+            AlarmTimeBadge(alarmAt)
+        }
+    }
+}
+
+/** 종 아이콘 + 알림 시각 (일정 시각과 알림 시각이 다를 때) */
+@Composable
+internal fun AlarmTimeBadge(alarmAt: Long, modifier: Modifier = Modifier) {
+    val colors = LocalTookColors.current
+    Row(
+        modifier = modifier.padding(start = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Default.NotificationsNone,
+            contentDescription = "알림",
+            tint = colors.textMuted,
+            modifier = Modifier.size(13.dp),
+        )
+        Spacer(Modifier.width(2.dp))
+        Text(
+            text = alarmAt.toDisplayTime(),
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textMuted,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

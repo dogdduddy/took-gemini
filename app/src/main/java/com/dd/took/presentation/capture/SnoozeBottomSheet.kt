@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dd.took.domain.model.Task
+import com.dd.took.util.TaskTimeLabels
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,6 +48,17 @@ fun SnoozeBottomSheet(
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
             )
+            // 알림 오프셋이나 소요 시간이 있으면 일정/알림 시각을 함께 표시
+            if (task.leadOffsetMinutes != null || task.durationMinutes != null) {
+                TaskTimeLabels.scheduleAndAlarm(task)?.let { label ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (task.snoozeCount > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(

@@ -261,6 +261,7 @@ class CaptureTaskUseCase @Inject constructor(
                     scheduledTimes = allOccurrences.map { it.scheduledAt },
                     recurring = recurring,
                     recurrenceDescription = recurrenceDescription,
+                    titles = allOccurrences.map { it.title ?: pr.title },
                     durationMinutes = pr.durationMinutes,
                     suggestedLeadOffsetMinutes = pr.suggestedLeadOffsetMinutes,
                 )

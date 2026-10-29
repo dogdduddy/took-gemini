@@ -55,10 +55,13 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.domain.model.alarmAt
+import com.dd.took.presentation.capture.AlarmTimeBadge
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
+import com.dd.took.util.TaskTimeLabels
 import com.dd.took.util.toDisplayTime
 
 /**
@@ -284,7 +287,7 @@ private fun ScheduleTaskRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = task.scheduledAt?.toDisplayTime().orEmpty(),
+            text = task.scheduledAt?.let { TaskTimeLabels.timeRange(it, task.durationMinutes) }.orEmpty(),
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
             color = if (isPast) colors.danger else colors.accentDark,
             maxLines = 1,
@@ -311,6 +314,9 @@ private fun ScheduleTaskRow(
                 .weight(1f)
                 .padding(vertical = 8.dp),
         )
+        if (task.leadOffsetMinutes != null) {
+            task.alarmAt()?.let { AlarmTimeBadge(it) }
+        }
         IconButton(onClick = onReschedule, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Default.Schedule,
@@ -352,8 +358,15 @@ private fun ScheduleActionSheet(
             )
             task.scheduledAt?.let { scheduledAt ->
                 Spacer(Modifier.height(4.dp))
+                // 일정 시각(+소요 시간)과, 알림 오프셋이 있으면 알림 시각을 함께 보여준다
+                val scheduleText = TaskTimeLabels.relativeRange(scheduledAt, task.durationMinutes)
+                val alarmAt = task.alarmAt()
                 Text(
-                    text = RelativeDateFormatter.format(scheduledAt),
+                    text = if (task.leadOffsetMinutes != null && alarmAt != null) {
+                        "일정 $scheduleText · 알림 ${alarmAt.toDisplayTime()}"
+                    } else {
+                        scheduleText
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textSec,
                 )

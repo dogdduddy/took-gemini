@@ -100,7 +100,7 @@ class CaptureViewModel @Inject constructor(
                 isLoading = false,
                 feedback = when (result) {
                     is CaptureResult.Scheduled ->
-                        CaptureFeedback.Scheduled(result.title, result.scheduledAt)
+                        CaptureFeedback.Scheduled(result.title, result.scheduledAt, result.durationMinutes)
                     is CaptureResult.CompletedScheduled ->
                         CaptureFeedback.CompletedScheduled(result.title, result.scheduledAt)
                     is CaptureResult.Buffered ->
@@ -108,14 +108,21 @@ class CaptureViewModel @Inject constructor(
                     is CaptureResult.ScheduledRecurring ->
                         CaptureFeedback.ScheduledRecurring(
                             result.title, result.scheduledAt, result.recurrenceDescription,
+                            result.durationMinutes,
                         )
                     is CaptureResult.ScheduledWithPremiumHint ->
                         CaptureFeedback.ScheduledWithPremiumHint(
                             result.title, result.scheduledAt, result.hintMessage,
+                            result.durationMinutes,
                         )
                     is CaptureResult.MultiScheduled ->
                         CaptureFeedback.MultiScheduled(
-                            result.title, result.scheduledTimes.size, result.recurrenceDescription,
+                            title = result.title,
+                            count = result.scheduledTimes.size,
+                            recurrenceDescription = result.recurrenceDescription,
+                            distinctItems = if (result.titles.toSet().size > 1) {
+                                result.titles.zip(result.scheduledTimes)
+                            } else emptyList(),
                         )
                     is CaptureResult.BufferedWithCalendarHint ->
                         CaptureFeedback.BufferedWithCalendarHint(result.title, result.hint)
@@ -123,6 +130,7 @@ class CaptureViewModel @Inject constructor(
                         CaptureFeedback.BufferedWithPremiumCalendarHint(result.title)
                     is CaptureResult.Empty -> null
                 },
+                leadSuggestion = leadSuggestionOf(result),
             )
         }
 
@@ -131,6 +139,40 @@ class CaptureViewModel @Inject constructor(
             kotlinx.coroutines.delay(2000)
             if (!_uiState.value.showConsentPrompt && shouldShowConsentPromptUseCase()) {
                 _uiState.update { it.copy(showConsentPrompt = true) }
+            }
+        }
+    }
+
+    /** 캡처 결과에서 알림 시각 제안을 꺼낸다. 미래 일정에만 적용 */
+    private fun leadSuggestionOf(result: CaptureResult): LeadSuggestionUi? {
+        val now = System.currentTimeMillis()
+        return when (result) {
+            is CaptureResult.Scheduled -> result.suggestedLeadOffsetMinutes?.let {
+                LeadSuggestionUi(listOf(result.id), it, result.scheduledAt)
+            }
+            is CaptureResult.ScheduledRecurring -> result.suggestedLeadOffsetMinutes?.let {
+                LeadSuggestionUi(listOf(result.id), it, result.scheduledAt)
+            }
+            is CaptureResult.ScheduledWithPremiumHint -> result.suggestedLeadOffsetMinutes?.let {
+                LeadSuggestionUi(listOf(result.id), it, result.scheduledAt)
+            }
+            is CaptureResult.MultiScheduled -> result.suggestedLeadOffsetMinutes?.let { offset ->
+                val future = result.ids.zip(result.scheduledTimes).filter { it.second > now }
+                if (future.isEmpty()) null
+                else LeadSuggestionUi(future.map { it.first }, offset, future.minOf { it.second })
+            }
+            else -> null
+        }
+    }
+
+    /** 알림 시각 제안 칩 탭: 오프셋 저장 + 알림 재스케줄 */
+    fun applyLeadSuggestion() {
+        val suggestion = _uiState.value.leadSuggestion ?: return
+        if (suggestion.confirmed) return
+        _uiState.update { it.copy(leadSuggestion = suggestion.copy(confirmed = true)) }
+        viewModelScope.launch {
+            suggestion.taskIds.forEach { id ->
+                taskRepository.updateLeadOffset(id, suggestion.offsetMinutes)
             }
         }
     }
@@ -151,7 +193,7 @@ class CaptureViewModel @Inject constructor(
     }
 
     fun clearFeedback() {
-        _uiState.update { it.copy(feedback = null) }
+        _uiState.update { it.copy(feedback = null, leadSuggestion = null) }
     }
 
     fun toggleUpcoming() {

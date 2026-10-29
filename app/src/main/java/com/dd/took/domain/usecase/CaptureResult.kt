@@ -33,6 +33,8 @@ sealed class CaptureResult {
         val scheduledTimes: List<Long>,
         val recurring: Boolean,
         val recurrenceDescription: String?,
+        /** 일정별 제목 (앵커 분리 시 조각마다 다름). ids와 같은 순서 */
+        val titles: List<String> = emptyList(),
         val durationMinutes: Int? = null,
         /** 알림 오프셋 제안은 미래 일정(ids와 같은 순서의 scheduledTimes 중 미래인 것)에 함께 적용 */
         val suggestedLeadOffsetMinutes: Int? = null,

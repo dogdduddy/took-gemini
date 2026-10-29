@@ -29,12 +29,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +83,7 @@ import com.dd.took.presentation.capture.components.ConsentPromptDialog
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
+import com.dd.took.util.TaskTimeLabels
 import com.dd.took.util.toDisplayTime
 import kotlinx.coroutines.delay
 
@@ -99,9 +104,17 @@ fun CaptureScreen(
         runCatching { focusRequester.requestFocus() }
     }
 
-    LaunchedEffect(uiState.feedback) {
+    LaunchedEffect(uiState.feedback, uiState.leadSuggestion) {
         if (uiState.feedback != null) {
-            delay(1500)
+            // 알림 시각 제안이 있으면 탭할 시간을 주고, 적용 후에는 확정 문구를 잠깐 보여준다
+            val suggestion = uiState.leadSuggestion
+            delay(
+                when {
+                    suggestion == null -> 1500
+                    suggestion.confirmed -> 2000
+                    else -> 8000
+                }
+            )
             viewModel.clearFeedback()
         }
     }
@@ -148,7 +161,11 @@ fun CaptureScreen(
                     exit = fadeOut(),
                 ) {
                     uiState.feedback?.let { feedback ->
-                        FeedbackBanner(feedback)
+                        FeedbackBanner(
+                            feedback = feedback,
+                            leadSuggestion = uiState.leadSuggestion,
+                            onApplyLeadSuggestion = viewModel::applyLeadSuggestion,
+                        )
                     }
                 }
             }
@@ -361,7 +378,11 @@ fun CaptureScreen(
 }
 
 @Composable
-private fun FeedbackBanner(feedback: CaptureFeedback) {
+private fun FeedbackBanner(
+    feedback: CaptureFeedback,
+    leadSuggestion: LeadSuggestionUi? = null,
+    onApplyLeadSuggestion: () -> Unit = {},
+) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = when (feedback) {
@@ -380,17 +401,24 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
         Text(
             text = when (feedback) {
                 is CaptureFeedback.Scheduled ->
-                    "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}"
+                    "✅ ${feedback.title} — ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}"
                 is CaptureFeedback.CompletedScheduled ->
                     "✅ ${feedback.title} — ${RelativeDateFormatter.formatWithSuffix(feedback.scheduledAt, "완료 처리됨")}"
                 is CaptureFeedback.Buffered ->
                     "📋 ${feedback.title} — 나중에로 옮겼어요"
                 is CaptureFeedback.ScheduledRecurring ->
-                    "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 알림 ${RelativeDateFormatter.format(feedback.scheduledAt)}"
+                    "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 일정 ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}"
                 is CaptureFeedback.ScheduledWithPremiumHint ->
-                    "✅ ${feedback.title} — ${RelativeDateFormatter.format(feedback.scheduledAt)}\n${feedback.hintMessage}"
+                    "✅ ${feedback.title} — ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}\n${feedback.hintMessage}"
                 is CaptureFeedback.MultiScheduled ->
-                    "🔁 ${feedback.recurrenceDescription ?: "여러 요일"} 일정 ${feedback.count}개 등록했어요"
+                    if (feedback.distinctItems.isNotEmpty()) {
+                        // 한 문장에서 나뉜 서로 다른 일정들
+                        "✅ 일정 ${feedback.count}개 등록했어요\n" + feedback.distinctItems.joinToString(" · ") { (title, at) ->
+                            "$title ${RelativeDateFormatter.format(at)}"
+                        }
+                    } else {
+                        "🔁 ${feedback.recurrenceDescription ?: "여러 요일"} 일정 ${feedback.count}개 등록했어요"
+                    }
                 is CaptureFeedback.BufferedWithCalendarHint ->
                     "📋 ${feedback.title} — 나중에로 옮겼어요\n${feedback.hint}"
                 is CaptureFeedback.BufferedWithPremiumCalendarHint ->
@@ -399,7 +427,54 @@ private fun FeedbackBanner(feedback: CaptureFeedback) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (leadSuggestion != null) {
+            LeadSuggestionChip(
+                suggestion = leadSuggestion,
+                onClick = onApplyLeadSuggestion,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+            )
+        }
     }
+}
+
+/** "1시간 전(오후 1시)에 알릴까요?" 칩. 탭하면 확정 상태("오후 1시에 알려드릴게요")로 바뀐다 */
+@Composable
+private fun LeadSuggestionChip(
+    suggestion: LeadSuggestionUi,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalTookColors.current
+    AssistChip(
+        onClick = onClick,
+        enabled = !suggestion.confirmed,
+        label = {
+            Text(
+                if (suggestion.confirmed) {
+                    TaskTimeLabels.leadConfirmedLabel(suggestion.scheduledAt, suggestion.offsetMinutes)
+                } else {
+                    TaskTimeLabels.leadSuggestionLabel(suggestion.scheduledAt, suggestion.offsetMinutes)
+                }
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = if (suggestion.confirmed) Icons.Default.Check else Icons.Default.NotificationsNone,
+                contentDescription = null,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        colors = AssistChipDefaults.assistChipColors(
+            containerColor = colors.accentLight,
+            labelColor = colors.accentDark,
+            leadingIconContentColor = colors.accentDark,
+            disabledContainerColor = colors.bgCard,
+            disabledLabelColor = colors.accentDark,
+            disabledLeadingIconContentColor = colors.accent,
+        ),
+        border = null,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -414,8 +489,14 @@ private fun RecentTaskItem(
     val timeLabel = when (task.status) {
         TaskStatus.COMPLETED -> task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 완료 처리됨" }
             ?: "완료됨"
-        else -> task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 등록됨" }
-            ?: "'나중에' 탭에 있음"
+        else -> task.scheduledAt?.let {
+            // 알림 오프셋이 있으면 "오늘 일정 14:00 · 알림 13:00", 소요 시간이 있으면 "14:00–15:00"
+            if (task.leadOffsetMinutes != null) {
+                "오늘 ${TaskTimeLabels.scheduleAndAlarm(task)}"
+            } else {
+                "오늘 ${TaskTimeLabels.timeRange(it, task.durationMinutes)} 등록됨"
+            }
+        } ?: "'나중에' 탭에 있음"
     }
     val snoozeLabel = if (task.snoozeUntil != null) " · 오늘 ${task.snoozeUntil.toDisplayTime()} 재알림 예정" else ""
     val nagLabel = if (task.nagCount > 0) " · ${task.nagCount}회 미룸" else ""
