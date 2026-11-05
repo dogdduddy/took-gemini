@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -27,11 +29,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.util.RelativeDateFormatter
+import com.dd.took.util.TaskTimeLabels
 import java.util.Calendar
 import java.util.TimeZone
 
+/** 시트에서 고를 항목 */
+enum class DateTimePickerMode {
+    /** 날짜 → 시간 두 단계 */
+    DATE_TIME,
+    /** 날짜만. 시각은 initialMillis의 시각 유지 */
+    DATE_ONLY,
+    /** 시간만. 날짜는 initialMillis의 날짜 유지 */
+    TIME_ONLY,
+}
+
 /**
  * @param initialMillis 처음 선택해 둘 시각. 이미 잡힌 일정 시각을 넘기고, 없으면(null) 현재 시각으로 시작한다.
+ * @param mode 날짜·시간 중 무엇을 고를지
+ * @param minDateMillis 이 시각이 속한 날짜보다 이른 날은 고를 수 없다. null이면 제한 없음
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,14 +54,30 @@ fun DateTimePickerSheet(
     onDismiss: () -> Unit,
     onConfirm: (Long) -> Unit,
     initialMillis: Long? = null,
+    mode: DateTimePickerMode = DateTimePickerMode.DATE_TIME,
+    minDateMillis: Long? = null,
 ) {
-    var step by remember { mutableIntStateOf(1) }
+    var step by remember { mutableIntStateOf(if (mode == DateTimePickerMode.TIME_ONLY) 2 else 1) }
 
     val initialTime = remember {
         Calendar.getInstance().apply { initialMillis?.let { timeInMillis = it } }
     }
+    val selectableDates = remember(minDateMillis) {
+        if (minDateMillis == null) {
+            DatePickerDefaults.AllDates
+        } else {
+            val minCal = Calendar.getInstance().apply { timeInMillis = minDateMillis }
+            val minUtc = minCal.toDatePickerMillis()
+            val minYear = minCal.get(Calendar.YEAR)
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= minUtc
+                override fun isSelectableYear(year: Int): Boolean = year >= minYear
+            }
+        }
+    }
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialTime.toDatePickerMillis(),
+        selectableDates = selectableDates,
     )
     var selectedHour by remember { mutableIntStateOf(initialTime.get(Calendar.HOUR_OF_DAY)) }
     var selectedMinute by remember { mutableIntStateOf(initialTime.get(Calendar.MINUTE)) }
@@ -81,11 +112,18 @@ fun DateTimePickerSheet(
                     Spacer(Modifier.height(16.dp))
 
                     Button(
-                        onClick = { step = 2 },
+                        onClick = {
+                            if (mode == DateTimePickerMode.DATE_ONLY) {
+                                val selectedMillis = datePickerState.selectedDateMillis ?: return@Button
+                                onConfirm(combineDateAndTime(selectedMillis, selectedHour, selectedMinute))
+                            } else {
+                                step = 2
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = datePickerState.selectedDateMillis != null,
                     ) {
-                        Text("다음: 시간 선택")
+                        Text(if (mode == DateTimePickerMode.DATE_ONLY) "이 날짜로 변경" else "다음: 시간 선택")
                     }
                 }
 
@@ -103,14 +141,25 @@ fun DateTimePickerSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = { step = 1 }) {
-                            Text("← 날짜 변경")
+                        if (mode == DateTimePickerMode.TIME_ONLY) {
+                            Text(
+                                text = "시간 선택",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else {
+                            TextButton(onClick = { step = 1 }) {
+                                Text("← 날짜 변경")
+                            }
                         }
-                        Text(
-                            text = dateText,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        // 시간만 고를 때는 여러 날짜에 함께 적용될 수 있어 날짜를 보여주지 않는다
+                        if (mode != DateTimePickerMode.TIME_ONLY) {
+                            Text(
+                                text = dateText,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
 
                     TimeScrollPicker(
@@ -134,7 +183,12 @@ fun DateTimePickerSheet(
                     ) {
                         val confirmText = buildString {
                             val selectedMillis = datePickerState.selectedDateMillis
-                            if (selectedMillis != null) {
+                            if (selectedMillis != null && mode == DateTimePickerMode.TIME_ONLY) {
+                                val label = TaskTimeLabels.clockLabel(combineDateAndTime(selectedMillis, selectedHour, selectedMinute))
+                                append(label)
+                                // "오후 9시로" / "오후 9시 30분으로"
+                                append(if (label.endsWith("분")) "으로 변경" else "로 변경")
+                            } else if (selectedMillis != null) {
                                 append(RelativeDateFormatter.format(combineDateAndTime(selectedMillis, selectedHour, selectedMinute)))
                                 append("에 배치")
                             } else {

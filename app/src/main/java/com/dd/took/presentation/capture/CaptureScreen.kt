@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
@@ -66,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.presentation.buffer.components.DateTimePickerMode
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
 import com.dd.took.presentation.buffer.components.HintChip
 import com.dd.took.presentation.buffer.components.HintItemData
@@ -99,9 +102,14 @@ fun CaptureScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showCheatSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        delay(100)
-        runCatching { focusRequester.requestFocus() }
+    val focusManager = LocalFocusManager.current
+
+    // 처음 들어왔을 때, 그리고 미리보기 잠금이 풀리면(✕ 또는 전송) 원문 입력창에 다시 포커스
+    LaunchedEffect(uiState.isDraftLocked) {
+        if (!uiState.isDraftLocked) {
+            delay(100)
+            runCatching { focusRequester.requestFocus() }
+        }
     }
 
     LaunchedEffect(uiState.feedback, uiState.leadSuggestion) {
@@ -211,22 +219,48 @@ fun CaptureScreen(
             )
         }
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp) // 좌우 여백 미세조정
-        ) {
-            items(hintItems) { item ->
-                HintChip(
-                    item = item,
-                    onClick = {
-                        if (item.isActionFlag) {
-                            showCheatSheet = true // 첫 번째 칩 액션: 예시 다이얼로그/바텀시트 열기
-                        } else {
-                            viewModel.onChipClick(item.text.trim('"')) // 나머지 칩 액션: 따옴표 제거 후 텍스트 필드에 삽입
+        val draft = uiState.draft
+        if (draft != null) {
+            // 입력 미리보기: 떠 있는 동안 예시 칩 줄은 숨긴다
+            CapturePreviewCard(
+                draft = draft,
+                isLocked = uiState.isDraftLocked,
+                onDateClick = { index ->
+                    focusManager.clearFocus()
+                    viewModel.onDraftDateClick(index)
+                },
+                onTimeClick = {
+                    focusManager.clearFocus()
+                    viewModel.onDraftTimeClick()
+                },
+                onAddTimeClick = {
+                    focusManager.clearFocus()
+                    viewModel.onDraftAddTimeClick()
+                },
+                onTitleFocused = viewModel::onDraftTitleFocused,
+                onTitleChange = viewModel::onDraftTitleChange,
+                onDiscard = viewModel::discardDraftEdits,
+                onSubmit = viewModel::onSubmit,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp) // 좌우 여백 미세조정
+            ) {
+                items(hintItems) { item ->
+                    HintChip(
+                        item = item,
+                        onClick = {
+                            if (item.isActionFlag) {
+                                showCheatSheet = true // 첫 번째 칩 액션: 예시 다이얼로그/바텀시트 열기
+                            } else {
+                                viewModel.onChipClick(item.text.trim('"')) // 나머지 칩 액션: 따옴표 제거 후 텍스트 필드에 삽입
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
 
@@ -249,33 +283,50 @@ fun CaptureScreen(
                 color = colors.bgCard,
                 border = BorderStroke(1.5.dp, colors.border),
             ) {
+                // 미리보기를 고치는 중에는 원문 입력창을 잠근다
                 BasicTextField(
                     value = uiState.inputText,
                     onValueChange = viewModel::onInputChange,
+                    enabled = !uiState.isDraftLocked,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
                         .padding(horizontal = 16.dp),
                     textStyle = MaterialTheme.typography.bodyMedium.merge(
-                        TextStyle(color = colors.text),
+                        TextStyle(color = if (uiState.isDraftLocked) colors.textMuted else colors.text),
                     ),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { viewModel.onSubmit() }),
                     singleLine = true,
                     decorationBox = { innerTextField ->
-                        Box(
+                        Row(
                             modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.CenterStart,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (uiState.inputText.text.isBlank()) {
-                                Text(
-                                    text = "지금 생각나는 것을 툭 던지세요!",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = colors.textMuted,
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (uiState.inputText.text.isBlank()) {
+                                    Text(
+                                        text = "지금 생각나는 것을 툭 던지세요!",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.textMuted,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                            if (uiState.isDraftLocked) {
+                                Icon(
+                                    Icons.Default.Lock,
+                                    contentDescription = "원문 잠김",
+                                    tint = colors.textMuted,
+                                    modifier = Modifier
+                                        .padding(start = 6.dp)
+                                        .size(14.dp),
                                 )
                             }
-                            innerTextField()
                         }
                     },
                 )
@@ -328,6 +379,34 @@ fun CaptureScreen(
             onDismiss = viewModel::dismissRescheduleSheet,
             onConfirm = { ms -> viewModel.rescheduleTask(taskId, ms) },
         )
+    }
+
+    // 오버레이: 미리보기 날짜·시간 시트
+    val sheetDraft = uiState.draft
+    when (val sheet = uiState.draftSheet) {
+        is DraftSheet.Date -> sheetDraft?.occurrences?.getOrNull(sheet.index)?.let { occ ->
+            DateTimePickerSheet(
+                initialMillis = occ.scheduledAt,
+                mode = DateTimePickerMode.DATE_ONLY,
+                // 반복 일정은 오늘 이전 날짜로 옮길 수 없다
+                minDateMillis = if (occ.recurrenceRule != null) System.currentTimeMillis() else null,
+                onDismiss = viewModel::dismissDraftSheet,
+                onConfirm = { ms -> viewModel.onDraftDateSelected(sheet.index, ms) },
+            )
+        }
+        DraftSheet.Time -> sheetDraft?.occurrences?.firstOrNull()?.let { occ ->
+            DateTimePickerSheet(
+                initialMillis = occ.scheduledAt,
+                mode = DateTimePickerMode.TIME_ONLY,
+                onDismiss = viewModel::dismissDraftSheet,
+                onConfirm = viewModel::onDraftTimeSelected,
+            )
+        }
+        DraftSheet.DateTime -> DateTimePickerSheet(
+            onDismiss = viewModel::dismissDraftSheet,
+            onConfirm = viewModel::onDraftDateTimeSelected,
+        )
+        null -> Unit
     }
 
     // 오버레이: 편집 다이얼로그

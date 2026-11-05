@@ -17,18 +17,17 @@ import com.dd.took.domain.repository.ParserAnalyticsRepository
 import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
+import com.dd.took.util.RecurrenceLabels
 import com.dd.tookparser.CalendarContextResolver
 import com.dd.tookparser.LifeSegment
 import com.dd.tookparser.LifeSegmentResolver
 import com.dd.tookparser.PlusFeature
 import com.dd.tookparser.RecurrenceRule
-import com.dd.tookparser.RecurrenceType
 import com.dd.tookparser.ScheduledOccurrence
 import com.dd.tookparser.TimeParseResult
 import com.dd.tookparser.TimeParser
 import com.dd.tookparser.triggeredPlusFeatures
 import java.util.UUID
-import kotlinx.datetime.DayOfWeek
 import javax.inject.Inject
 
 class CaptureTaskUseCase @Inject constructor(
@@ -66,6 +65,37 @@ class CaptureTaskUseCase @Inject constructor(
             parseResult = parseResult,
             isPremium = isPremium,
             triggeredPlusFeatures = parseResult.triggeredPlusFeatures(),
+        )
+    }
+
+    /** 입력 중 미리보기용 초안. 저장하지 않고, AI 해석도 부르지 않는다. 입력이 비면 null */
+    suspend fun previewDraft(rawInput: String): CaptureDraft? =
+        when (val preview = preview(rawInput)) {
+            PreviewResult.Empty -> null
+            is PreviewResult.Parsed -> preview.parseResult.toDraft(preview.rawInput)
+        }
+
+    /**
+     * 미리보기에서 사용자가 고친 초안을 그대로 저장한다. 원문을 다시 파싱하지 않는다.
+     * 날짜·시간을 직접 고쳤으면 parserType = MANUAL.
+     */
+    suspend fun commitDraft(
+        draft: CaptureDraft,
+        source: String = AnalyticsEvents.Source.APP,
+    ): CaptureResult {
+        val trimmed = draft.rawInput.trim()
+        if (trimmed.isBlank()) return CaptureResult.Empty
+
+        val parseResult = draft.toParseResult()
+        return save(
+            trimmed = trimmed,
+            parseResult = parseResult,
+            parserUsed = if (draft.timeEdited) ParserType.MANUAL else ParserType.LOCAL,
+            isPremium = premiumEntitlementRepository.isPremiumNow(),
+            accumulatedPlusFeatures = parseResult.triggeredPlusFeatures(),
+            parseDuration = 0L,
+            source = source,
+            previewEdited = true,
         )
     }
 
@@ -130,6 +160,29 @@ class CaptureTaskUseCase @Inject constructor(
 
         val parseDuration = System.currentTimeMillis() - startTime
 
+        return save(
+            trimmed = trimmed,
+            parseResult = parseResult,
+            parserUsed = parserUsed,
+            isPremium = isPremium,
+            accumulatedPlusFeatures = accumulatedPlusFeatures,
+            parseDuration = parseDuration,
+            source = source,
+            previewEdited = false,
+        )
+    }
+
+    /** 파싱(또는 미리보기에서 고친) 결과를 저장하고 로그·분석 이벤트를 남긴다 */
+    private suspend fun save(
+        trimmed: String,
+        parseResult: TimeParseResult,
+        parserUsed: ParserType,
+        isPremium: Boolean,
+        accumulatedPlusFeatures: Set<PlusFeature>,
+        parseDuration: Long,
+        source: String,
+        previewEdited: Boolean,
+    ): CaptureResult {
         // 캘린더 트리거: 파서가 감지한 CALENDAR_CONTEXT feature로 판단
         val hasCalendarTrigger = !isPremium &&
             accumulatedPlusFeatures.contains(PlusFeature.CALENDAR_CONTEXT)
@@ -191,7 +244,7 @@ class CaptureTaskUseCase @Inject constructor(
                             id = id,
                             title = pr.title,
                             scheduledAt = pr.scheduledAt,
-                            recurrenceDescription = describeRecurrence(effectiveRule),
+                            recurrenceDescription = RecurrenceLabels.describe(effectiveRule),
                             durationMinutes = pr.durationMinutes,
                             suggestedLeadOffsetMinutes = leadSuggestion,
                         )
@@ -248,12 +301,8 @@ class CaptureTaskUseCase @Inject constructor(
                     hasRecurrence = recurring,
                 )
 
-                val recurrenceDescription = if (recurring) {
-                    val allDays = allOccurrences.mapNotNull { it.recurrenceRule }
-                        .flatMap { it.daysOfWeek }.toSet()
-                    allOccurrences.firstNotNullOfOrNull { it.recurrenceRule }
-                        ?.let { describeRecurrence(it.copy(daysOfWeek = allDays)) }
-                } else null
+                val recurrenceDescription =
+                    RecurrenceLabels.describeAll(allOccurrences.mapNotNull { it.recurrenceRule })
 
                 CaptureResult.MultiScheduled(
                     ids = createdIds,
@@ -370,6 +419,7 @@ class CaptureTaskUseCase @Inject constructor(
                     AnalyticsEvents.Param.SCHEDULED_HOUR to (scheduledAt?.let { hourOfDay(it) } ?: "none"),
                     AnalyticsEvents.Param.SCHEDULED_OFFSET to scheduledOffsetBucket(now, scheduledAt),
                     AnalyticsEvents.Param.SOURCE to source,
+                    AnalyticsEvents.Param.PREVIEW_EDITED to previewEdited.toString(),
                 ),
             )
         }
@@ -450,34 +500,5 @@ class CaptureTaskUseCase @Inject constructor(
         return java.time.Instant.ofEpochMilli(millis)
             .atZone(java.time.ZoneId.systemDefault())
             .format(formatter)
-    }
-
-    private fun describeRecurrence(rule: RecurrenceRule): String {
-        return when (rule.type) {
-            RecurrenceType.DAILY -> "매일"
-            RecurrenceType.WEEKLY -> {
-                val dayNames = rule.daysOfWeek.sortedBy { it.value }.map { dow ->
-                    when (dow) {
-                        DayOfWeek.MONDAY -> "월"
-                        DayOfWeek.TUESDAY -> "화"
-                        DayOfWeek.WEDNESDAY -> "수"
-                        DayOfWeek.THURSDAY -> "목"
-                        DayOfWeek.FRIDAY -> "금"
-                        DayOfWeek.SATURDAY -> "토"
-                        DayOfWeek.SUNDAY -> "일"
-                        else -> ""
-                    }
-                }
-                val prefix = if (rule.interval == 1) "매주" else "격주"
-                val nameSet = dayNames.toSet()
-                when {
-                    nameSet == setOf("토", "일") -> "${prefix} 주말"
-                    nameSet == setOf("월", "화", "수", "목", "금") -> "${prefix} 평일"
-                    else -> "$prefix ${dayNames.joinToString("·")}요일"
-                }
-            }
-            RecurrenceType.MONTHLY ->
-                if (rule.dayOfMonth >= 31) "매달 말일" else "매달 ${rule.dayOfMonth}일"
-        }
     }
 }

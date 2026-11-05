@@ -9,6 +9,8 @@ import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.domain.repository.TaskRepository
+import com.dd.took.domain.usecase.CaptureDraft
+import com.dd.took.domain.usecase.CaptureDraftEditor
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
 import com.dd.took.domain.usecase.CompleteTaskUseCase
@@ -16,15 +18,23 @@ import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
 import com.dd.took.domain.usecase.ShouldShowConsentPromptUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
-
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
+
+private const val PREVIEW_DEBOUNCE_MS = 300L
 
 @HiltViewModel
 class CaptureViewModel @Inject constructor(
@@ -38,6 +48,7 @@ class CaptureViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CaptureUiState())
+    private var previewJob: Job? = null
     val uiState: StateFlow<CaptureUiState> = _uiState
 
     private val _consentAcceptedEvent = MutableSharedFlow<Unit>()
@@ -67,11 +78,16 @@ class CaptureViewModel @Inject constructor(
     }
 
     fun onInputChange(newValue: TextFieldValue) {
+        // 미리보기를 고치는 중에는 원문을 바꿀 수 없다
+        if (_uiState.value.isDraftLocked) return
+        val textChanged = newValue.text != _uiState.value.inputText.text
         _uiState.update { it.copy(inputText = newValue) }
+        if (textChanged) schedulePreview(newValue.text)
     }
 
     // 칩을 눌러 텍스트를 주입할 때 호출됨
     fun onChipClick(text: String) {
+        if (_uiState.value.isDraftLocked) return
         _uiState.update {
             it.copy(
                 inputText = TextFieldValue(
@@ -80,18 +96,147 @@ class CaptureViewModel @Inject constructor(
                 )
             )
         }
+        schedulePreview(text, debounce = false)
     }
 
     fun onSubmit() {
-        val text = _uiState.value.inputText.text.trim()
+        val state = _uiState.value
+        val text = state.inputText.text.trim()
         if (text.isBlank()) return
+        // 잠금 상태면 사용자가 고친 미리보기 그대로 저장한다
+        val editedDraft = state.draft?.takeIf { state.isDraftLocked }
 
-        _uiState.update { it.copy(inputText = TextFieldValue(""), isLoading = true) }
+        previewJob?.cancel()
+        _uiState.update {
+            it.copy(
+                inputText = TextFieldValue(""),
+                isLoading = true,
+                draft = null,
+                isDraftLocked = false,
+                draftSheet = null,
+            )
+        }
 
         viewModelScope.launch {
-            val result = captureTaskUseCase.commit(text)
+            val result = if (editedDraft != null) {
+                captureTaskUseCase.commitDraft(editedDraft)
+            } else {
+                captureTaskUseCase.commit(text)
+            }
             handleCaptureResult(result)
         }
+    }
+
+    // ── 입력 미리보기 ──────────────────────────────────────────────
+
+    /** 입력이 멈추면 파싱해서 미리보기를 갱신한다. 캘린더 조회가 있을 수 있어 IO에서 돌린다 */
+    private fun schedulePreview(text: String, debounce: Boolean = true) {
+        previewJob?.cancel()
+        if (text.isBlank()) {
+            _uiState.update { it.copy(draft = null) }
+            return
+        }
+        previewJob = viewModelScope.launch {
+            if (debounce) delay(PREVIEW_DEBOUNCE_MS)
+            val draft = loadDraft(text)
+            _uiState.update { state ->
+                // 그사이 입력이 바뀌었거나 사용자가 미리보기를 고치기 시작했으면 버린다
+                if (state.isDraftLocked || state.inputText.text != text) state
+                else state.copy(draft = draft)
+            }
+        }
+    }
+
+    private suspend fun loadDraft(text: String): CaptureDraft? = withContext(Dispatchers.IO) {
+        runCatching { captureTaskUseCase.previewDraft(text) }.getOrNull()
+    }
+
+    /**
+     * 미리보기를 고치기 시작: 원문 입력창을 잠근다.
+     * 디바운스 중이라 미리보기가 지금 원문과 다르면 먼저 다시 파싱한다.
+     */
+    private fun lockDraftThen(action: (CaptureDraft) -> Unit = {}) {
+        val state = _uiState.value
+        val draft = state.draft ?: return
+        val text = state.inputText.text.trim()
+        if (state.isDraftLocked || draft.rawInput == text) {
+            previewJob?.cancel()
+            _uiState.update { it.copy(isDraftLocked = true) }
+            action(draft)
+            return
+        }
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            val fresh = loadDraft(text) ?: return@launch
+            _uiState.update { it.copy(draft = fresh, isDraftLocked = true) }
+            action(fresh)
+        }
+    }
+
+    fun onDraftDateClick(index: Int) = lockDraftThen { draft ->
+        if (index in draft.occurrences.indices) {
+            _uiState.update { it.copy(draftSheet = DraftSheet.Date(index)) }
+        }
+    }
+
+    fun onDraftTimeClick() = lockDraftThen { draft ->
+        if (draft.hasTime) _uiState.update { it.copy(draftSheet = DraftSheet.Time) }
+    }
+
+    fun onDraftAddTimeClick() = lockDraftThen {
+        _uiState.update { it.copy(draftSheet = DraftSheet.DateTime) }
+    }
+
+    fun onDraftTitleFocused() = lockDraftThen()
+
+    fun onDraftTitleChange(title: String) {
+        if (_uiState.value.draft == null) return
+        lockDraftThen()
+        _uiState.update { state -> state.copy(draft = state.draft?.copy(title = title)) }
+    }
+
+    fun dismissDraftSheet() {
+        _uiState.update { it.copy(draftSheet = null) }
+    }
+
+    /** 날짜 시트에서 고른 날짜 (시각은 유지) */
+    fun onDraftDateSelected(index: Int, millis: Long) {
+        val date = Instant.fromEpochMilliseconds(millis)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+        _uiState.update { state ->
+            state.copy(
+                draft = state.draft?.let { CaptureDraftEditor.changeDate(it, index, date) },
+                draftSheet = null,
+            )
+        }
+    }
+
+    /** 시간 시트에서 고른 시각. 모든 날짜에 적용 */
+    fun onDraftTimeSelected(millis: Long) {
+        val time = Instant.fromEpochMilliseconds(millis)
+            .toLocalDateTime(TimeZone.currentSystemDefault()).time
+        _uiState.update { state ->
+            state.copy(
+                draft = state.draft?.let { CaptureDraftEditor.changeTime(it, time.hour, time.minute) },
+                draftSheet = null,
+            )
+        }
+    }
+
+    /** 시간 없는 입력에 날짜·시간 추가 */
+    fun onDraftDateTimeSelected(millis: Long) {
+        _uiState.update { state ->
+            state.copy(
+                draft = state.draft?.let { CaptureDraftEditor.setDateTime(it, millis) },
+                draftSheet = null,
+            )
+        }
+    }
+
+    /** ✕: 미리보기 수정을 버리고 원문 입력으로 돌아간다 */
+    fun discardDraftEdits() {
+        _uiState.update { it.copy(isDraftLocked = false, draftSheet = null) }
+        schedulePreview(_uiState.value.inputText.text, debounce = false)
     }
 
     private suspend fun handleCaptureResult(result: CaptureResult) {

@@ -66,6 +66,8 @@ object AnalyticsEvents {
         const val SCHEDULED_HOUR = "scheduled_hour"
         const val SCHEDULED_OFFSET = "scheduled_offset"
         const val SOURCE = "source"
+        /** 입력 미리보기에서 날짜·시간·제목을 고친 뒤 저장했는지 ("true"/"false") */
+        const val PREVIEW_EDITED = "preview_edited"
         const val REASON = "reason"
         const val INPUT_LENGTH = "input_length"
         const val NAG_COUNT = "nag_count"

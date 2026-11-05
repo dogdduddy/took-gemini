@@ -2,6 +2,7 @@ package com.dd.took.presentation.capture
 
 import androidx.compose.ui.text.input.TextFieldValue
 import com.dd.took.domain.model.Task
+import com.dd.took.domain.usecase.CaptureDraft
 
 data class CaptureUiState(
     val inputText: TextFieldValue = TextFieldValue(""),
@@ -18,7 +19,22 @@ data class CaptureUiState(
     val showConsentPrompt: Boolean = false,
     /** 파서가 제안한 알림 시각(예: 1시간 전). 칩을 탭하면 적용 */
     val leadSuggestion: LeadSuggestionUi? = null,
+    /** 입력 미리보기. 입력 중 파싱 결과이거나, 잠금 상태면 사용자가 고친 값 */
+    val draft: CaptureDraft? = null,
+    /** 미리보기를 고치는 중: 원문 입력창은 잠기고 미리보기와 전송 버튼만 쓸 수 있다 */
+    val isDraftLocked: Boolean = false,
+    /** 미리보기에서 연 날짜·시간 선택 시트 */
+    val draftSheet: DraftSheet? = null,
 )
+
+sealed interface DraftSheet {
+    /** [index]번째 일정의 날짜만 바꾼다 */
+    data class Date(val index: Int) : DraftSheet
+    /** 모든 일정의 시각을 바꾼다 */
+    data object Time : DraftSheet
+    /** 시간 없는 입력에 날짜·시간을 넣는다 */
+    data object DateTime : DraftSheet
+}
 
 data class LeadSuggestionUi(
     val taskIds: List<Long>,
