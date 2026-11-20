@@ -73,6 +73,7 @@ import com.dd.took.donation.DonationLinks
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
+import com.dd.took.util.Links
 
 private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 
@@ -270,9 +271,10 @@ fun SettingsScreen(
         SettingsSection("사용 패턴 수집") {
             SettingsToggleRow(
                 label = "익명 데이터 수집",
-                description = "입력하신 일정 텍스트를 익명으로 수집해서 파서 개선에 사용합니다. " +
-                    "전화번호, 이메일, 카드번호 등은 자동으로 마스킹됩니다. " +
-                    "사용자 식별 정보는 함께 보내지지 않습니다.",
+                description = "입력하신 일정 문장을 익명으로 수집해서 파서 개선에 사용합니다. " +
+                    "전화번호, 이메일, 카드번호, 주민번호는 자동으로 가려지지만 " +
+                    "이름·장소 등 그 밖의 내용은 그대로 수집됩니다. " +
+                    "계정·기기 정보와 연결하지 않으며 3개월 뒤 삭제합니다.",
                 checked = uiState.settings.anonymousLogCollectionEnabled,
                 last = true,
                 onCheckedChange = { enabled ->
@@ -286,6 +288,11 @@ fun SettingsScreen(
                 label = "자주 묻는 질문",
                 value = "",
                 onClick = onNavigateToHelp,
+            )
+            SettingsRow(
+                label = "개인정보 처리방침",
+                value = "",
+                onClick = { openExternalLink(context, Links.PRIVACY_POLICY) },
             )
             SettingsRow(
                 label = "☕ 개발자에게 커피 한 잔",

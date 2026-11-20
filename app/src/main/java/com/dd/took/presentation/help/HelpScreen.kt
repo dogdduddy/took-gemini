@@ -574,11 +574,18 @@ private fun AnonDataContent() {
     Spacer(Modifier.height(header_top))
     SubHeading("수집되는 것")
     Spacer(Modifier.height(header_bottom))
-    BodyText("입력한 텍스트와 파싱 결과 (예: \"내일 3시 치과\" → 내일 15:00). 특히 파싱이 실패한 경우 우선적으로 수집해요.")
+    BodyText(
+        "입력한 문장과 파싱 결과 (예: \"내일 3시 치과\" → 내일 15:00). 파싱에 성공한 경우와 실패한 경우 모두 수집해요. " +
+                "누가 입력했는지 알 수 있는 계정·기기 정보는 붙이지 않고, 3개월 뒤 삭제해요."
+    )
     Spacer(Modifier.height(header_top))
-    SubHeading("수집되지 않는 것")
+    SubHeading("자동으로 가려지는 것")
     Spacer(Modifier.height(header_bottom))
-    BodyText("전화번호, 이메일, 카드번호, 주민번호 같은 개인정보는 자동으로 가려져서 저장되지 않아요.")
+    BodyText(
+        "전화번호, 이메일, 카드번호, 주민번호는 자동으로 가려져서 저장되지 않아요. " +
+                "이름이나 장소처럼 문장에 적은 그 밖의 내용은 가려지지 않고 그대로 저장되니, " +
+                "원하지 않으면 수집을 꺼 주세요."
+    )
     Spacer(Modifier.height(header_top))
     SubHeading("왜 도와주면 좋나요?")
     Spacer(Modifier.height(header_bottom))

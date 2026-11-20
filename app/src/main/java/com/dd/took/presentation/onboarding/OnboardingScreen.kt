@@ -160,8 +160,8 @@ private fun OnboardingConsentPage(
         ConsentCheckRow(
             checked = analyticsChecked,
             onToggle = onToggleAnalytics,
-            title = "[필수] 서비스 이용약관 및 개인정보 처리방침 동의",
-            description = "안전하고 원활한 Took 서비스 제공을 위해 꼭 필요해요.",
+            title = "[필수] 개인정보 처리방침 동의",
+            description = "화면 조회, 기능 사용 같은 앱 이용 통계를 수집해요. 입력한 내용은 포함되지 않아요.",
         )
 
         Spacer(Modifier.height(12.dp))
@@ -170,13 +170,14 @@ private fun OnboardingConsentPage(
             checked = logChecked,
             onToggle = onToggleLog,
             title = "[선택] 일정 인식(파서) 품질 개선 동의",
-            description = "더 똑똑한 자동 등록 기능을 만드는 데 활용해요.",
+            description = "입력한 문장을 익명으로 수집해 자동 등록 기능을 개선해요. 설정에서 언제든 끌 수 있어요.",
         )
 
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "*개인을 식별하는 정보나 입력한 민감 정보는 수집하지 않아요.",
+            text = "*선택 동의 시 전화번호·이메일·카드번호·주민번호는 자동으로 가려요. " +
+                "이름·장소처럼 문장에 적은 그 밖의 내용은 그대로 수집돼요.",
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Normal
             ),

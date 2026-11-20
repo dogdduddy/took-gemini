@@ -41,10 +41,11 @@ fun ConsentPromptDialog(
                     color = colors.text,
                 )
                 Spacer(Modifier.height(12.dp))
-                BulletText("입력하신 텍스트만 익명으로 수집해요")
-                BulletText("누가 입력했는지 알 수 없어요")
-                BulletText("전화번호 등 민감 정보는 자동 마스킹돼요")
-                BulletText("언제든 설정에서 끌 수 있어요")
+                BulletText("입력하신 문장과 해석 결과를 익명으로 수집해요")
+                BulletText("계정·기기 정보와 연결하지 않아요")
+                BulletText("전화번호·이메일·카드번호·주민번호는 자동으로 가려요")
+                BulletText("이름·장소 등 그 밖의 내용은 그대로 저장돼요")
+                BulletText("3개월 뒤 삭제하고, 언제든 설정에서 끌 수 있어요")
             }
         },
         confirmButton = {
