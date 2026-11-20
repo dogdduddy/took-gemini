@@ -19,6 +19,21 @@ val localProperties = Properties().apply {
 
 fun buildConfigString(value: String?): String = "\"${value.orEmpty().replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
+// 릴리스 서명 값: local.properties 우선, 없으면 환경변수(CI용)
+fun signingValue(propertyKey: String, envKey: String): String? =
+    localProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
+val releaseStoreFile = rootProject.file(
+    signingValue("releaseStoreFile", "TOOK_RELEASE_STORE_FILE") ?: "key/took-release-key.jks"
+)
+val releaseStorePassword = signingValue("releaseStorePassword", "TOOK_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = signingValue("releaseKeyAlias", "TOOK_RELEASE_KEY_ALIAS") ?: "took_release_key"
+val releaseKeyPassword = signingValue("releaseKeyPassword", "TOOK_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile.exists() &&
+    releaseStorePassword != null &&
+    releaseKeyPassword != null
+
 android {
     namespace = "com.dd.took"
     compileSdk = 36
@@ -39,11 +54,14 @@ android {
     }
 
     signingConfigs {
-        create("release"){
-            storeFile = file("..\\key\\took-release-key.jks")
-            storePassword = "REMOVED"
-            keyAlias = "took_release_key"
-            keyPassword = "REMOVED"
+        // 서명 값은 local.properties 또는 환경변수에서만 읽는다. 없으면 릴리스는 서명 없이 빌드된다.
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
@@ -72,7 +90,7 @@ android {
             buildConfigField("String", "PREMIUM_SUBSCRIPTION_PRODUCT_ID", "\"took_premium_monthly\"")
             buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
 
 //            applicationIdSuffix = ".express"
 //            versionNameSuffix = "-express"
