@@ -5,8 +5,11 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.dd.took.data.local.UserPreferences
+import com.dd.took.data.local.dao.TaskDao
+import com.dd.took.data.remote.calendar.CalendarApiClient
 import com.dd.took.notification.CalendarSyncRetryWorker
 import com.dd.took.notification.LogUploadWorker
+import com.dd.took.notification.NagScheduler
 import com.dd.took.notification.NightReviewWorker
 import com.dd.took.notification.NightReviewScheduler
 import com.dd.took.notification.NotificationHelper
@@ -23,6 +26,8 @@ class TookApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var userPreferences: UserPreferences
+    @Inject lateinit var taskDao: TaskDao
+    @Inject lateinit var calendarApiClient: CalendarApiClient
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -48,6 +53,29 @@ class TookApp : Application(), Configuration.Provider {
                 settings.nightReviewHour,
                 settings.nightReviewMinute,
             )
+        }
+
+        // 백업 복원·강제 종료 뒤에는 일정은 남아 있어도 알람이 사라진다.
+        // 알람이 빠진 예약 일정만 다시 등록한다 (진행 중인 알림 주기는 건드리지 않음).
+        scope.launch {
+            runCatching {
+                NagScheduler.restoreAlarms(
+                    context = this@TookApp,
+                    tasks = taskDao.getActiveScheduledTasks(),
+                    onlyMissing = true,
+                )
+            }
+        }
+
+        // 백업에서 복원된 설정은 "캘린더 연결됨"인데 Google 로그인 상태는 복원되지 않는다.
+        // 실제로 연결돼 있지 않으면 표시를 바로잡아 다시 연결하도록 한다.
+        scope.launch {
+            runCatching {
+                val settings = userPreferences.settings.first()
+                if (settings.isCalendarConnected && !calendarApiClient.isConnected()) {
+                    userPreferences.setCalendarConnected(false)
+                }
+            }
         }
 
         // 빠른 캡처 상주 알림 (설정에 따라)
