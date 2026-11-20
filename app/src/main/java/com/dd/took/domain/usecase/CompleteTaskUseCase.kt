@@ -1,6 +1,5 @@
 package com.dd.took.domain.usecase
 
-import android.util.Log
 import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.domain.model.LogEvent
@@ -19,17 +18,12 @@ class CompleteTaskUseCase @Inject constructor(
         val task = taskRepository.getById(taskId)
         taskRepository.complete(taskId)
 
-        Log.d("Test", "Complete")
-
         if (task != null && task.parserType == ParserType.LOCAL) {
-            Log.d("Test", "Local")
             val latency = System.currentTimeMillis() - task.createdAt
             if (latency < 10_000) {
-                Log.d("Test", "Latency")
                 val isSuspicious = task.scheduledAt == null ||
                     (task.scheduledAt > System.currentTimeMillis() + 60_000)
                 if (isSuspicious) {
-                    Log.d("Test", "Logging")
                     parserAnalyticsRepository.logSuspiciousQuickComplete(
                         rawInput = task.rawInput,
                         parsedTitle = task.parsedTitle,

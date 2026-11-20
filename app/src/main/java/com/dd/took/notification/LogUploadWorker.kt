@@ -24,7 +24,11 @@ class LogUploadWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        if (!BuildConfig.ENABLE_SERVER_SYNC) return Result.success()
+        if (!BuildConfig.ENABLE_SERVER_SYNC) {
+            // 서버 업로드가 꺼져 있어도 기기에 쌓인 로그는 30일이 지나면 지운다
+            runCatching { logRepository.cleanupOldLogs() }
+            return Result.success()
+        }
 
         return logRepository.uploadPendingLogs().fold(
             onSuccess = {

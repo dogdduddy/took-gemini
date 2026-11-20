@@ -1,6 +1,5 @@
 package com.dd.took.domain.usecase
 
-import android.util.Log
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.analytics.AnalyticsEvents
@@ -122,7 +121,6 @@ class CaptureTaskUseCase @Inject constructor(
         } else null
 
         var parseResult: TimeParseResult = timeParser.parse(trimmed, segmentResolver, calendarResolver)
-        Log.d("ParserResult", "$parseResult")
         var parserUsed = ParserType.LOCAL
         // NeedsFallback에서 감지된 features를 누적: 폴백 후 덮어쓰이지 않도록
         var accumulatedPlusFeatures: Set<PlusFeature> = parseResult.triggeredPlusFeatures()
