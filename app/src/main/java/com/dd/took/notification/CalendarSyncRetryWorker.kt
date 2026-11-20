@@ -28,8 +28,7 @@ class CalendarSyncRetryWorker @AssistedInject constructor(
         if (failedTasks.isEmpty()) return Result.success()
 
         failedTasks.forEach { task ->
-            val scheduledAt = task.scheduledAt ?: return@forEach
-            taskRepository.syncToCalendar(task.id, task.parsedTitle, scheduledAt, task.durationMinutes)
+            taskRepository.syncToCalendar(task.id)
         }
 
         return Result.success()
@@ -52,7 +51,8 @@ class CalendarSyncRetryWorker @AssistedInject constructor(
             WorkManager.getInstance(context)
                 .enqueueUniquePeriodicWork(
                     WORK_NAME,
-                    ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                    // 앱을 켤 때마다 주기를 처음부터 다시 세지 않도록 기존 예약을 유지한다
+                    ExistingPeriodicWorkPolicy.UPDATE,
                     request,
                 )
         }

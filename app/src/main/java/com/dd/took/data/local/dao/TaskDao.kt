@@ -62,6 +62,11 @@ interface TaskDao {
         UPDATE tasks
         SET status = 'SCHEDULED',
             scheduled_at = :scheduledAt,
+            nag_count = 0,
+            last_nag_at = NULL,
+            snooze_count = 0,
+            last_snoozed_at = NULL,
+            snooze_until = NULL,
             calendar_sync_status = 'PENDING',
             calendar_retry_count = 0
         WHERE id = :id
@@ -80,19 +85,22 @@ interface TaskDao {
     @Query("UPDATE tasks SET nag_count = nag_count + 1, last_nag_at = :now WHERE id = :id")
     suspend fun incrementNagCount(id: Long, now: Long = System.currentTimeMillis())
 
-    @Query("UPDATE tasks SET status = 'BUFFERED', scheduled_at = NULL WHERE id = :id")
+    @Query("UPDATE tasks SET status = 'BUFFERED', scheduled_at = NULL, snooze_until = NULL WHERE id = :id")
     suspend fun moveToBuffered(id: Long)
 
     @Query("SELECT COUNT(*) FROM tasks WHERE status = 'BUFFERED'")
     suspend fun getBufferedCount(): Int
 
-    /** 캘린더 동기화 결과 저장 */
+    /** 캘린더 동기화 결과 저장. 실패일 때만 재시도 횟수를 올리고, 그 외에는 0으로 되돌린다 */
     @Query("""
         UPDATE tasks
         SET calendar_event_id = :eventId,
             calendar_sync_status = :status,
             calendar_last_attempt_at = :now,
-            calendar_retry_count = calendar_retry_count + 1
+            calendar_retry_count = CASE
+                WHEN :status = 'FAILED' THEN calendar_retry_count + 1
+                ELSE 0
+            END
         WHERE id = :taskId
     """)
     suspend fun updateCalendarSync(
@@ -112,10 +120,12 @@ interface TaskDao {
     """)
     suspend fun snoozeTask(id: Long, snoozeUntil: Long, now: Long = System.currentTimeMillis())
 
-    /** 시간 재설정: scheduled_at 변경, snooze 상태 초기화, 캘린더 재동기화 */
+    /** 시간 재설정: scheduled_at 변경, nag·snooze 상태 초기화, 캘린더 재동기화 */
     @Query("""
         UPDATE tasks
         SET scheduled_at = :scheduledAt,
+            nag_count = 0,
+            last_nag_at = NULL,
             snooze_count = 0,
             last_snoozed_at = NULL,
             snooze_until = NULL,
@@ -161,13 +171,14 @@ interface TaskDao {
     @Query("UPDATE tasks SET recurrence_rule = NULL, recurrence_group_id = NULL WHERE id = :taskId")
     suspend fun removeRecurrence(taskId: Long)
 
+    /** 같은 반복 그룹의 다른 예약 회차 id */
     @Query("""
-        DELETE FROM tasks
+        SELECT id FROM tasks
         WHERE recurrence_group_id = :groupId
           AND status = 'SCHEDULED'
           AND id != :currentTaskId
     """)
-    suspend fun deleteOtherRecurrenceInstances(groupId: String, currentTaskId: Long)
+    suspend fun getOtherScheduledRecurrenceIds(groupId: String, currentTaskId: Long): List<Long>
 
     @Query("SELECT COUNT(*) FROM tasks WHERE status != 'DELETED'")
     suspend fun getTotalCount(): Int

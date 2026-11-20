@@ -8,6 +8,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
+import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.client.util.DateTime
@@ -20,6 +21,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -137,19 +139,10 @@ class CalendarApiClient @Inject constructor(
             cred,
         ).setApplicationName("Took").build()
 
-        val start = EventDateTime()
-            .setDateTime(DateTime(startTimeMs))
-            .setTimeZone("Asia/Seoul")
-        // 소요 시간이 있으면 시작+소요 시간, 없으면 기본 30분
-        val eventMinutes = durationMinutes?.takeIf { it > 0 } ?: 30
-        val end = EventDateTime()
-            .setDateTime(DateTime(startTimeMs + eventMinutes * 60 * 1000L))
-            .setTimeZone("Asia/Seoul")
-
         val event = Event()
             .setSummary(title)
-            .setStart(start)
-            .setEnd(end)
+            .setStart(eventStart(startTimeMs))
+            .setEnd(eventEnd(startTimeMs, durationMinutes))
             .setReminders(
                 // ★ 캘린더 기본 알림 완전히 비활성화
                 // 뇌 버퍼 집요한 알림과 중복되지 않도록
@@ -163,6 +156,57 @@ class CalendarApiClient @Inject constructor(
             .execute()
 
         created.id
+    }
+
+    /**
+     * 이미 만든 캘린더 이벤트의 제목·시각을 고친다 (일정을 옮기거나 제목을 바꿨을 때).
+     * @return 이벤트가 캘린더에서 이미 지워졌으면 false — 호출 측에서 새로 만들어야 한다
+     * @throws Exception 그 밖의 네트워크·API 오류
+     */
+    suspend fun updateEvent(
+        eventId: String,
+        title: String,
+        startTimeMs: Long,
+        durationMinutes: Int? = null,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val account = GoogleSignIn.getLastSignedInAccount(context)
+            ?: error("Google account not signed in")
+
+        val cred = GoogleAccountCredential.usingOAuth2(
+            context, listOf(CalendarScopes.CALENDAR_EVENTS)
+        ).also { it.selectedAccount = account.account }
+
+        val service = Calendar.Builder(
+            NetHttpTransport(),
+            GsonFactory.getDefaultInstance(),
+            cred,
+        ).setApplicationName("Took").build()
+
+        val patch = Event()
+            .setSummary(title)
+            .setStart(eventStart(startTimeMs))
+            .setEnd(eventEnd(startTimeMs, durationMinutes))
+
+        try {
+            service.events().patch("primary", eventId, patch).execute()
+            true
+        } catch (e: GoogleJsonResponseException) {
+            // 404/410: 사용자가 캘린더에서 직접 지운 이벤트
+            if (e.statusCode == 404 || e.statusCode == 410) false else throw e
+        }
+    }
+
+    private fun eventStart(startTimeMs: Long): EventDateTime =
+        EventDateTime()
+            .setDateTime(DateTime(startTimeMs))
+            .setTimeZone(TimeZone.getDefault().id)
+
+    /** 소요 시간이 있으면 시작+소요 시간, 없으면 기본 30분 */
+    private fun eventEnd(startTimeMs: Long, durationMinutes: Int?): EventDateTime {
+        val eventMinutes = durationMinutes?.takeIf { it > 0 } ?: 30
+        return EventDateTime()
+            .setDateTime(DateTime(startTimeMs + eventMinutes * 60 * 1000L))
+            .setTimeZone(TimeZone.getDefault().id)
     }
 
     /**

@@ -6,6 +6,7 @@ import android.content.Intent
 import com.dd.took.data.local.TookDatabase
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.TaskStatus
+import com.dd.took.domain.repository.TaskRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ class NagAlarmReceiver : BroadcastReceiver() {
 
     @Inject lateinit var database: TookDatabase
     @Inject lateinit var userPreferences: UserPreferences
+    @Inject lateinit var taskRepository: TaskRepository
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -31,17 +33,15 @@ class NagAlarmReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 val task = database.taskDao().getById(taskId)
-                if (task == null ||
-                    task.status == TaskStatus.COMPLETED ||
-                    task.status == TaskStatus.DELETED
-                ) {
+                // 예약 상태가 아니면(완료·삭제·나중에) 알리지 않고 사이클을 끝낸다
+                if (task == null || task.status != TaskStatus.SCHEDULED) {
+                    NotificationHelper.cancelNagNotification(context, taskId)
                     return@launch
                 }
 
-                // 최대 nag 횟수 초과 → 버퍼로 복귀
+                // 최대 nag 횟수 초과 → 버퍼로 복귀 (알람·알림·캘린더 이벤트 정리 포함)
                 if (task.nagCount >= NagScheduler.MAX_NAG_COUNT) {
-                    database.taskDao().moveToBuffered(taskId)
-                    NotificationHelper.cancelNagNotification(context, taskId)
+                    taskRepository.moveToBuffered(taskId)
                     return@launch
                 }
 
