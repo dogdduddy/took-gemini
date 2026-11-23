@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import com.dd.took.ai.AppCheckInstaller
+import com.dd.took.data.ai.OnDeviceModelProbe
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.dao.TaskDao
 import com.dd.took.data.remote.calendar.CalendarApiClient
@@ -38,6 +40,13 @@ class TookApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Firebase AI Logic 호출보다 먼저 App Check 제공업체를 설치한다.
+        AppCheckInstaller.install(this)
+        if (BuildConfig.DEBUG) {
+            // 기기가 지원하는 온디바이스 모델을 Logcat(TookAI)에 남긴다.
+            scope.launch { OnDeviceModelProbe.logProbe() }
+        }
 
         NotificationHelper.createChannels(this)
 

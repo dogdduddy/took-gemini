@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     id("kotlin-parcelize")
     alias(libs.plugins.google.services)
@@ -103,9 +104,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     buildFeatures {
         compose = true
@@ -127,8 +125,17 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 configurations.all {
     resolutionStrategy {
+        // Firebase AI Logic 등 최신 라이브러리가 Kotlin 2.4 메타데이터를 쓴다.
+        // Hilt 프로세서가 이를 읽을 수 있도록 메타데이터 리더 버전을 올린다.
+        force("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
         force("io.grpc:grpc-core:1.66.0")
         force("io.grpc:grpc-android:1.66.0")
         force("io.grpc:grpc-okhttp:1.66.0")
@@ -223,6 +230,14 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.analytics)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    // Firebase AI Logic: 온디바이스(Gemini Nano) 우선, 클라우드 폴백 하이브리드 추론
+    implementation(libs.firebase.ai)
+    implementation(libs.firebase.ai.ondevice)
+    ksp(libs.firebase.ai.ksp.processor)
+    implementation(libs.kotlinx.serialization.json)
+    // AI Logic은 App Check가 강제된다. 해커톤 빌드는 디버그 제공업체만 쓴다.
+    debugImplementation(libs.firebase.appcheck.debug)
 
     // parser
     implementation(libs.took.parser)
