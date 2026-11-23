@@ -110,6 +110,7 @@ object AnalyticsEvents {
         const val NAG = "nag"
         const val BUFFER = "buffer"
         const val VOICE = "voice"
+        const val SHARE = "share"
     }
 
     object PermissionType {

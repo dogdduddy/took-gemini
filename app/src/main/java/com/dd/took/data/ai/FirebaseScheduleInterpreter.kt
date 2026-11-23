@@ -8,7 +8,7 @@ import com.dd.took.domain.ai.AiStatus
 import com.dd.took.domain.ai.Interpretation
 import com.dd.took.domain.ai.OnDeviceState
 import com.dd.took.domain.ai.ScheduleInterpreter
-import com.dd.took.domain.ai.VoiceInterpretation
+import com.dd.took.domain.ai.MediaInterpretation
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceMode
@@ -98,7 +98,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
         }
     }
 
-    override suspend fun interpretAudio(audio: ByteArray, mimeType: String): VoiceInterpretation? {
+    override suspend fun interpretAudio(audio: ByteArray, mimeType: String): MediaInterpretation? {
         if (!userPreferences.settings.first().cloudAiEnabled) return null
         return try {
             val request = content {
@@ -110,14 +110,37 @@ class FirebaseScheduleInterpreter @Inject constructor(
                 .generateObject(VoiceScheduleIntent.firebaseAISchema(), request)
                 .getObject() ?: return null
             if (intent.transcript.isBlank() && intent.title.isBlank()) return null
-            VoiceInterpretation(
-                transcript = intent.transcript,
+            MediaInterpretation(
+                text = intent.transcript,
                 interpretation = Interpretation(intent.title, intent.timeExpression, AiSource.CLOUD),
             )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "interpretAudio failed: ${e.javaClass.simpleName}: ${e.message}")
+            null
+        }
+    }
+
+    override suspend fun interpretImage(image: ByteArray, mimeType: String): MediaInterpretation? {
+        if (!userPreferences.settings.first().cloudAiEnabled) return null
+        return try {
+            val request = content {
+                inlineData(image, mimeType)
+                text(SchedulePrompt.buildForImage())
+            }
+            val intent = model(option = null, cloudAllowed = true)
+                .generateObject(ImageScheduleIntent.firebaseAISchema(), request)
+                .getObject() ?: return null
+            if (intent.note.isBlank() && intent.title.isBlank()) return null
+            MediaInterpretation(
+                text = intent.note,
+                interpretation = Interpretation(intent.title, intent.timeExpression, AiSource.CLOUD),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "interpretImage failed: ${e.javaClass.simpleName}: ${e.message}")
             null
         }
     }

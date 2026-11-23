@@ -57,6 +57,26 @@
             android:taskAffinity=""
             android:theme="@style/Theme.Took.Overlay" />
 
+        <!-- 공유로 등록: 다른 앱에서 스크린샷이나 글을 Took으로 공유하면 일정으로 등록한다 -->
+        <activity
+            android:name=".presentation.share.ShareCaptureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/share_label"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Took.Overlay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Receivers -->
         <receiver
             android:name=".notification.NagAlarmReceiver"

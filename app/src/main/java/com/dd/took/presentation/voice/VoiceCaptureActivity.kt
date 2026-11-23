@@ -9,19 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -29,22 +16,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dd.took.notification.NotificationHelper
+import com.dd.took.presentation.common.CaptureOverlayCard
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.tr
@@ -166,78 +148,37 @@ private fun VoiceCaptureSheet(
     onCancel: () -> Unit,
 ) {
     val colors = LocalTookColors.current
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onCancel,
-            ),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Surface(
-            color = colors.bgCard,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(12.dp)
-                // 카드 안쪽을 눌러도 닫히지 않게 한다
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (state) {
-                    VoiceCaptureState.Interpreting ->
-                        CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(36.dp))
-                    else -> Icon(
-                        Icons.Default.Mic,
-                        contentDescription = null,
-                        tint = if (state == VoiceCaptureState.Recording) colors.accent else colors.textMuted,
-                        modifier = Modifier.size(36.dp),
-                    )
-                }
-
-                Text(
-                    text = headline(state),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.text,
-                    textAlign = TextAlign.Center,
+    CaptureOverlayCard(
+        headline = headline(state),
+        detail = detail(state),
+        onDismiss = onCancel,
+        leading = {
+            when (state) {
+                VoiceCaptureState.Interpreting ->
+                    CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(36.dp))
+                else -> Icon(
+                    Icons.Default.Mic,
+                    contentDescription = null,
+                    tint = if (state == VoiceCaptureState.Recording) colors.accent else colors.textMuted,
+                    modifier = Modifier.size(36.dp),
                 )
-                Text(
-                    text = detail(state),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textMuted,
-                    textAlign = TextAlign.Center,
-                )
-
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (state) {
-                        VoiceCaptureState.Recording -> {
-                            TextButton(onClick = onCancel) { Text(tr("취소", "Cancel"), color = colors.textMuted) }
-                            Button(
-                                onClick = onDone,
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                            ) { Text(tr("다 말했어요", "Done"), color = colors.white) }
-                        }
-                        is VoiceCaptureState.Failed, VoiceCaptureState.WaitingForPermission ->
-                            TextButton(onClick = onCancel) { Text(tr("닫기", "Close"), color = colors.textMuted) }
-                        else -> Unit
-                    }
-                }
             }
-        }
-    }
+        },
+        buttons = {
+            when (state) {
+                VoiceCaptureState.Recording -> {
+                    TextButton(onClick = onCancel) { Text(tr("취소", "Cancel"), color = colors.textMuted) }
+                    Button(
+                        onClick = onDone,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    ) { Text(tr("다 말했어요", "Done"), color = colors.white) }
+                }
+                is VoiceCaptureState.Failed, VoiceCaptureState.WaitingForPermission ->
+                    TextButton(onClick = onCancel) { Text(tr("닫기", "Close"), color = colors.textMuted) }
+                else -> Unit
+            }
+        },
+    )
 }
 
 internal fun headline(state: VoiceCaptureState): String = when (state) {

@@ -3,6 +3,7 @@ package com.dd.took.presentation.voice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dd.took.domain.ai.ScheduleInterpreter
+import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
 import com.dd.took.notification.toShortFeedback
@@ -64,11 +65,11 @@ class VoiceCaptureViewModel @Inject constructor(
                 )
                 return@launch
             }
-            val result = withContext(Dispatchers.IO) { captureTaskUseCase.commitVoice(voice) }
+            val result = withContext(Dispatchers.IO) { captureTaskUseCase.commitMedia(voice, AnalyticsEvents.Source.VOICE) }
             _state.value = if (result is CaptureResult.Empty) {
                 VoiceCaptureState.Failed(tr("말소리를 듣지 못했어요", "I didn't hear anything"))
             } else {
-                VoiceCaptureState.Done(result.toShortFeedback(), voice.transcript)
+                VoiceCaptureState.Done(result.toShortFeedback(), voice.text)
             }
         }
     }

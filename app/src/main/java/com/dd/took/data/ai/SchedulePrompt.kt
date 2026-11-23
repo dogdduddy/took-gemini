@@ -63,6 +63,19 @@ object SchedulePrompt {
         )
     }
 
+    /** 스크린샷 같은 이미지와 함께 보내는 프롬프트. 한 줄 메모(note)도 함께 돌려받는다 */
+    fun buildForImage(): String = buildString {
+        appendInstructionsAndExamples()
+        append(
+            "The note is in the attached image, for example a screenshot of a chat message, an invitation, " +
+                "a booking confirmation or a poster. Find the one main event or to-do it is about. " +
+                "note: describe it in one short line, in the language of the image, the way a person would jot it down. " +
+                "Then fill title and timeExpression from the image. A date printed in the image is written as a Day form " +
+                "like 12월 5일, followed by the clock time if one is shown. " +
+                "If the image contains no event or to-do, return empty strings.",
+        )
+    }
+
     private fun StringBuilder.appendInstructionsAndExamples() {
         append(INSTRUCTIONS)
         append('\n')

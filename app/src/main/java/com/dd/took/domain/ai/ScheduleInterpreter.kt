@@ -16,9 +16,10 @@ data class Interpretation(
     val source: AiSource,
 )
 
-/** 음성 녹음을 해석한 결과: 받아쓴 문장과 그 해석 */
-data class VoiceInterpretation(
-    val transcript: String,
+/** 음성 녹음이나 이미지를 해석한 결과 */
+data class MediaInterpretation(
+    /** 음성이면 받아쓴 문장, 이미지면 모델이 한 줄로 적은 메모. 일정의 원문이 된다 */
+    val text: String,
     val interpretation: Interpretation,
 )
 
@@ -30,5 +31,11 @@ interface ScheduleInterpreter {
      * 음성 녹음을 받아쓰고 해석한다. 온디바이스 모델은 음성을 받지 못해 항상 클라우드에서 처리한다.
      * 클라우드 AI가 꺼져 있거나 실패하면 null
      */
-    suspend fun interpretAudio(audio: ByteArray, mimeType: String): VoiceInterpretation?
+    suspend fun interpretAudio(audio: ByteArray, mimeType: String): MediaInterpretation?
+
+    /**
+     * 스크린샷 같은 이미지에서 일정 하나를 읽어 낸다. 음성과 같이 클라우드에서 처리한다.
+     * 클라우드 AI가 꺼져 있거나, 이미지에 일정이 없거나, 실패하면 null
+     */
+    suspend fun interpretImage(image: ByteArray, mimeType: String): MediaInterpretation?
 }
