@@ -1,5 +1,10 @@
 package com.dd.took.presentation.settings
 
+import com.dd.took.data.ai.OnDeviceModelProbe
+import com.dd.took.BuildConfig
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.text.selection.SelectionContainer
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -280,7 +285,34 @@ fun SettingsScreen(
                 label = tr("기기 안의 AI", "On-device AI"),
                 value = onDeviceAiLabel(uiState.aiStatus),
             )
-// 디버그 빌드: App Check 디버그 토큰을 눌러서 복사 (Firebase 콘솔에 등록해야 클라우드 호출이 통과한다)
+// 디버그 빌드: 온디바이스 모델 범주별 상태와 오류를 그대로 보여 준다
+            if (BuildConfig.DEBUG) {
+                var diagnosis by remember { mutableStateOf<String?>(null) }
+                val diagnosisScope = rememberCoroutineScope()
+                SettingsRow(
+                    label = tr("온디바이스 진단", "On-device diagnostics"),
+                    value = tr("눌러서 확인", "Tap to check"),
+                    onClick = {
+                        diagnosis = tr("확인 중…", "Checking…")
+                        diagnosisScope.launch {
+                            diagnosis = OnDeviceModelProbe.probe().joinToString("\n\n") {
+                                "${it.option}\nstatus: ${it.status}\nmodel: ${it.modelName ?: "-"}"
+                            } + "\n\n${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}"
+                        }
+                    },
+                )
+                diagnosis?.let { text ->
+                    AlertDialog(
+                        onDismissRequest = { diagnosis = null },
+                        title = { Text(tr("온디바이스 진단", "On-device diagnostics")) },
+                        text = { SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall) } },
+                        confirmButton = {
+                            TextButton(onClick = { diagnosis = null }) { Text(tr("닫기", "Close")) }
+                        },
+                    )
+                }
+            }
+            // 디버그 빌드: App Check 디버그 토큰을 눌러서 복사 (Firebase 콘솔에 등록해야 클라우드 호출이 통과한다)
             val debugToken = remember { AppCheckInstaller.debugToken(context) }
             if (debugToken != null) {
                 SettingsRow(
