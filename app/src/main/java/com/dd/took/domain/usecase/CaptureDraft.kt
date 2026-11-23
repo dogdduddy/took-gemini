@@ -1,5 +1,6 @@
 package com.dd.took.domain.usecase
 
+import com.dd.took.domain.model.ParserType
 import com.dd.tookparser.LifeSegment
 import com.dd.tookparser.PlusFeature
 import com.dd.tookparser.RecurrenceCalculator
@@ -35,6 +36,8 @@ data class CaptureDraft(
     val plusFeatures: Set<PlusFeature> = emptySet(),
     /** 사용자가 미리보기에서 날짜·시간을 직접 고쳤는지 */
     val timeEdited: Boolean = false,
+    /** 이 초안을 만든 해석기. 기본 파서, 온디바이스 AI, 클라우드 AI 중 하나 */
+    val source: ParserType = ParserType.LOCAL,
 ) {
     val hasTime: Boolean get() = occurrences.isNotEmpty()
 
@@ -51,7 +54,10 @@ data class DraftOccurrence(
 )
 
 /** 파서 결과 → 미리보기 초안 */
-fun TimeParseResult.toDraft(rawInput: String): CaptureDraft = when (this) {
+fun TimeParseResult.toDraft(rawInput: String, source: ParserType = ParserType.LOCAL): CaptureDraft =
+    toLocalDraft(rawInput).copy(source = source)
+
+private fun TimeParseResult.toLocalDraft(rawInput: String): CaptureDraft = when (this) {
     is TimeParseResult.Scheduled -> CaptureDraft(
         rawInput = rawInput,
         title = title,
@@ -77,7 +83,7 @@ fun TimeParseResult.toDraft(rawInput: String): CaptureDraft = when (this) {
         calendarHint = hint,
         plusFeatures = triggeredPlusFeatures,
     )
-    // AI 해석은 아직 없다. 저장 시와 똑같이 원문 그대로 "나중에"로 간다
+    // 기본 파서가 포기한 문장. AI 해석이 오기 전까지는 원문 그대로 "나중에"로 보여 준다
     is TimeParseResult.NeedsFallback -> CaptureDraft(
         rawInput = rawInput,
         title = rawInput,

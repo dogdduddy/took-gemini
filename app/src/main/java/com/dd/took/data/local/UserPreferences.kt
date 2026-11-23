@@ -32,6 +32,8 @@ data class UserSettings(
     val consentPromptLastDeclinedAt: Long = 0L,
     val consentPromptDeclineCount: Int = 0,
     val consentPromptDismissedPermanently: Boolean = false,
+    /** 온디바이스 모델을 못 쓸 때 클라우드 Gemini로 해석할지 */
+    val cloudAiEnabled: Boolean = true,
 )
 
 data class PremiumPurchaseCache(
@@ -73,6 +75,7 @@ class UserPreferences @Inject constructor(
         private val KEY_QUICK_CAPTURE_ENABLED = booleanPreferencesKey("quick_capture_enabled")
         private val KEY_ANONYMOUS_LOG_COLLECTION = booleanPreferencesKey("anonymous_log_collection")
         private val KEY_ANALYTICS_ENABLED = booleanPreferencesKey("analytics_enabled")
+        private val KEY_CLOUD_AI_ENABLED = booleanPreferencesKey("cloud_ai_enabled")
         private val KEY_CONSENT_PROMPT_LAST_DECLINED_AT = longPreferencesKey("consent_prompt_last_declined_at")
         private val KEY_CONSENT_PROMPT_DECLINE_COUNT = intPreferencesKey("consent_prompt_decline_count")
         private val KEY_CONSENT_PROMPT_DISMISSED_PERMANENTLY = booleanPreferencesKey("consent_prompt_dismissed_permanently")
@@ -107,6 +110,7 @@ class UserPreferences @Inject constructor(
             consentPromptLastDeclinedAt = prefs[KEY_CONSENT_PROMPT_LAST_DECLINED_AT] ?: 0L,
             consentPromptDeclineCount = prefs[KEY_CONSENT_PROMPT_DECLINE_COUNT] ?: 0,
             consentPromptDismissedPermanently = prefs[KEY_CONSENT_PROMPT_DISMISSED_PERMANENTLY] ?: false,
+            cloudAiEnabled = prefs[KEY_CLOUD_AI_ENABLED] ?: true,
         )
     }
 
@@ -176,6 +180,12 @@ class UserPreferences @Inject constructor(
     suspend fun setAnonymousLogCollection(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_ANONYMOUS_LOG_COLLECTION] = enabled
+        }
+    }
+
+    suspend fun setCloudAiEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_CLOUD_AI_ENABLED] = enabled
         }
     }
 

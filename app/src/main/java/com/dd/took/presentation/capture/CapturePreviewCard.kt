@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.usecase.CaptureDraft
 import com.dd.took.domain.usecase.DraftOccurrence
 import com.dd.took.presentation.common.theme.LocalTookColors
@@ -67,6 +69,7 @@ fun CapturePreviewCard(
     onDiscard: () -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    isAiInterpreting: Boolean = false,
     now: Long = System.currentTimeMillis(),
 ) {
     val colors = LocalTookColors.current
@@ -155,7 +158,41 @@ fun CapturePreviewCard(
                 onTitleChange = onTitleChange,
                 onSubmit = onSubmit,
             )
+
+            // ④ 누가 해석했는지: 기기 안의 모델인지, 클라우드인지
+            aiSourceLabel(draft.source, isAiInterpreting)?.let { label ->
+                AiSourceRow(text = label)
+            }
         }
+    }
+}
+
+/** AI가 만든 미리보기이거나 AI가 해석 중일 때만 표시한다. 사용자가 시간을 고친 뒤에도 출처는 남긴다 */
+internal fun aiSourceLabel(source: ParserType, isAiInterpreting: Boolean): String? = when {
+    isAiInterpreting -> "AI가 다시 읽는 중…"
+    source == ParserType.AI_ON_DEVICE -> "Gemini Nano · 기기 안에서 해석"
+    source == ParserType.AI_CLOUD -> "Gemini · 클라우드에서 해석"
+    else -> null
+}
+
+@Composable
+private fun AiSourceRow(text: String) {
+    val colors = LocalTookColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
+        Icon(
+            Icons.Default.AutoAwesome,
+            contentDescription = null,
+            tint = colors.accent,
+            modifier = Modifier.size(12.dp),
+        )
+        Spacer(Modifier.size(4.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.dd.took.ai.AppCheckInstaller
+import com.dd.took.data.ai.FirebaseScheduleInterpreter
 import com.dd.took.data.ai.OnDeviceModelProbe
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.dao.TaskDao
@@ -30,6 +31,7 @@ class TookApp : Application(), Configuration.Provider {
     @Inject lateinit var userPreferences: UserPreferences
     @Inject lateinit var taskDao: TaskDao
     @Inject lateinit var calendarApiClient: CalendarApiClient
+    @Inject lateinit var scheduleInterpreter: FirebaseScheduleInterpreter
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -47,6 +49,8 @@ class TookApp : Application(), Configuration.Provider {
             // 기기가 지원하는 온디바이스 모델을 Logcat(TookAI)에 남긴다.
             scope.launch { OnDeviceModelProbe.logProbe() }
         }
+        // 온디바이스 모델을 확인하고, 받을 수 있으면 받아 두고, 있으면 미리 올려 둔다.
+        scheduleInterpreter.prepare()
 
         NotificationHelper.createChannels(this)
 

@@ -1,5 +1,7 @@
 package com.dd.took.presentation.settings
 
+import com.dd.took.data.ai.FirebaseScheduleInterpreter
+import com.dd.took.domain.ai.AiStatus
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -27,6 +29,7 @@ data class SettingsUiState(
     val isCalendarConnected: Boolean = false,
     val calendarAccountName: String? = null,
     val calendarMessage: String? = null,
+    val aiStatus: AiStatus = AiStatus(),
     val showNightReviewTimePicker: Boolean = false,
     val showNagIntervalPicker: Boolean = false,
     val showWorkStartPicker: Boolean = false,
@@ -43,12 +46,18 @@ class SettingsViewModel @Inject constructor(
     private val userPreferences: UserPreferences,
     private val calendarApiClient: CalendarApiClient,
     private val analyticsLogger: AnalyticsLogger,
+    private val scheduleInterpreter: FirebaseScheduleInterpreter,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState
 
     init {
+        viewModelScope.launch {
+            scheduleInterpreter.status.collect { status ->
+                _uiState.update { it.copy(aiStatus = status) }
+            }
+        }
         viewModelScope.launch {
             userPreferences.settings.collect { settings ->
                 _uiState.update {
@@ -268,6 +277,10 @@ class SettingsViewModel @Inject constructor(
                 AnalyticsEvents.UserProperty.QUICK_CAPTURE_ENABLED, enabled.toString(),
             )
         }
+    }
+
+    fun setCloudAiEnabled(enabled: Boolean) {
+        viewModelScope.launch { userPreferences.setCloudAiEnabled(enabled) }
     }
 
     fun setAnonymousLogCollection(enabled: Boolean) {

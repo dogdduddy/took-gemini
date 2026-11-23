@@ -1,5 +1,7 @@
 package com.dd.took.presentation.settings
 
+import com.dd.took.domain.ai.AiStatus
+import com.dd.took.domain.ai.OnDeviceState
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -265,6 +267,22 @@ fun SettingsScreen(
                         calendarReadPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
                     }
                 },
+            )
+        }
+
+        SettingsSection("AI 해석") {
+            SettingsRow(
+                label = "기기 안의 AI",
+                value = onDeviceAiLabel(uiState.aiStatus),
+            )
+            SettingsToggleRow(
+                label = "클라우드 AI 사용",
+                description = "기기 안의 AI(Gemini Nano)를 쓸 수 없을 때 입력한 문장을 Google의 Gemini로 보내 해석합니다. " +
+                    "캘린더 일정과 생활 패턴은 보내지 않고 기기 안에서만 계산합니다. " +
+                    "끄면 기기 안의 AI와 기본 파서만 씁니다.",
+                checked = uiState.settings.cloudAiEnabled,
+                last = true,
+                onCheckedChange = viewModel::setCloudAiEnabled,
             )
         }
 
@@ -821,4 +839,12 @@ private fun SettingsScreenPreview() {
             }
         }
     }
+}
+
+/** 설정에 보여 줄 온디바이스 모델 상태 */
+internal fun onDeviceAiLabel(status: AiStatus): String = when (status.onDeviceState) {
+    OnDeviceState.CHECKING -> "확인 중"
+    OnDeviceState.AVAILABLE -> status.onDeviceModel ?: "사용 중"
+    OnDeviceState.DOWNLOADING -> "모델 받는 중"
+    OnDeviceState.UNAVAILABLE -> "이 기기는 지원하지 않음"
 }

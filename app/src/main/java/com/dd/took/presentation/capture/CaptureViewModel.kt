@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.domain.model.LogEvent
+import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.Task
 import com.dd.took.domain.model.TaskStatus
 import com.dd.took.domain.repository.TaskRepository
@@ -35,6 +36,9 @@ import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
 
 private const val PREVIEW_DEBOUNCE_MS = 300L
+
+/** 기본 파서 미리보기를 띄운 뒤, 입력이 이만큼 더 멈춰 있으면 AI로 다시 해석한다 */
+private const val AI_PREVIEW_IDLE_MS = 500L
 
 @HiltViewModel
 class CaptureViewModel @Inject constructor(
@@ -105,8 +109,12 @@ class CaptureViewModel @Inject constructor(
         if (text.isBlank()) return
         // 잠금 상태면 사용자가 고친 미리보기 그대로 저장한다
         val editedDraft = state.draft?.takeIf { state.isDraftLocked }
+        // AI가 해석한 미리보기를 보고 보낸 경우: 다시 해석하지 않고 본 그대로 저장한다
+        val aiDraft = state.draft?.takeIf {
+            !state.isDraftLocked && it.source != ParserType.LOCAL && it.rawInput == text
+        }
 
-        previewJob?.cancel()
+        cancelPreview()
         _uiState.update {
             it.copy(
                 inputText = TextFieldValue(""),
@@ -118,10 +126,10 @@ class CaptureViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val result = if (editedDraft != null) {
-                captureTaskUseCase.commitDraft(editedDraft)
-            } else {
-                captureTaskUseCase.commit(text)
+            val result = when {
+                editedDraft != null -> captureTaskUseCase.commitDraft(editedDraft)
+                aiDraft != null -> captureTaskUseCase.commitDraft(aiDraft, edited = false)
+                else -> captureTaskUseCase.commit(text)
             }
             handleCaptureResult(result)
         }
@@ -129,9 +137,12 @@ class CaptureViewModel @Inject constructor(
 
     // ── 입력 미리보기 ──────────────────────────────────────────────
 
-    /** 입력이 멈추면 파싱해서 미리보기를 갱신한다. 캘린더 조회가 있을 수 있어 IO에서 돌린다 */
+    /**
+     * 입력이 멈추면 파싱해서 미리보기를 갱신한다. 캘린더 조회가 있을 수 있어 IO에서 돌린다.
+     * 1) 기본 파서 결과를 바로 띄우고 2) 입력이 조금 더 멈춰 있으면 AI 해석으로 바꾼다.
+     */
     private fun schedulePreview(text: String, debounce: Boolean = true) {
-        previewJob?.cancel()
+        cancelPreview()
         if (text.isBlank()) {
             _uiState.update { it.copy(draft = null) }
             return
@@ -144,7 +155,27 @@ class CaptureViewModel @Inject constructor(
                 if (state.isDraftLocked || state.inputText.text != text) state
                 else state.copy(draft = draft)
             }
+
+            delay(AI_PREVIEW_IDLE_MS)
+            _uiState.update { it.copy(isAiInterpreting = true) }
+            val aiDraft = withContext(Dispatchers.IO) {
+                runCatching { captureTaskUseCase.previewDraftWithAi(text) }.getOrNull()
+            }
+            _uiState.update { state ->
+                when {
+                    state.isDraftLocked || state.inputText.text != text -> state
+                    // AI가 일정을 만들지 못했으면 기본 파서 미리보기를 그대로 둔다
+                    aiDraft == null -> state.copy(isAiInterpreting = false)
+                    else -> state.copy(draft = aiDraft, isAiInterpreting = false)
+                }
+            }
         }
+    }
+
+    /** 진행 중인 미리보기(기본 파서·AI)를 멈춘다 */
+    private fun cancelPreview() {
+        previewJob?.cancel()
+        _uiState.update { it.copy(isAiInterpreting = false) }
     }
 
     private suspend fun loadDraft(text: String): CaptureDraft? = withContext(Dispatchers.IO) {
@@ -160,12 +191,12 @@ class CaptureViewModel @Inject constructor(
         val draft = state.draft ?: return
         val text = state.inputText.text.trim()
         if (state.isDraftLocked || draft.rawInput == text) {
-            previewJob?.cancel()
+            cancelPreview()
             _uiState.update { it.copy(isDraftLocked = true) }
             action(draft)
             return
         }
-        previewJob?.cancel()
+        cancelPreview()
         previewJob = viewModelScope.launch {
             val fresh = loadDraft(text) ?: return@launch
             _uiState.update { it.copy(draft = fresh, isDraftLocked = true) }

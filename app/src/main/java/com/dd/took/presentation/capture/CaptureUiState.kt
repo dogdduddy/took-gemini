@@ -21,6 +21,8 @@ data class CaptureUiState(
     val leadSuggestion: LeadSuggestionUi? = null,
     /** 입력 미리보기. 입력 중 파싱 결과이거나, 잠금 상태면 사용자가 고친 값 */
     val draft: CaptureDraft? = null,
+    /** 기본 파서 미리보기를 띄운 뒤 AI가 같은 문장을 다시 해석하는 중 */
+    val isAiInterpreting: Boolean = false,
     /** 미리보기를 고치는 중: 원문 입력창은 잠기고 미리보기와 전송 버튼만 쓸 수 있다 */
     val isDraftLocked: Boolean = false,
     /** 미리보기에서 연 날짜·시간 선택 시트 */

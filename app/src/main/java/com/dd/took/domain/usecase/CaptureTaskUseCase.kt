@@ -2,6 +2,9 @@ package com.dd.took.domain.usecase
 
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
+import com.dd.took.domain.ai.AiScheduleResolver
+import com.dd.took.domain.ai.AiSource
+import com.dd.took.domain.ai.ScheduleInterpreter
 import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.domain.analytics.dayOfWeek
@@ -11,7 +14,6 @@ import com.dd.took.domain.analytics.scheduledOffsetBucket
 import com.dd.took.domain.model.LogEvent
 import com.dd.took.domain.model.ParserType
 import com.dd.took.domain.model.PlusUsageEventType
-import com.dd.took.domain.repository.LlmParserRepository
 import com.dd.took.domain.repository.ParserAnalyticsRepository
 import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
@@ -26,12 +28,13 @@ import com.dd.tookparser.ScheduledOccurrence
 import com.dd.tookparser.TimeParseResult
 import com.dd.tookparser.TimeParser
 import com.dd.tookparser.triggeredPlusFeatures
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import javax.inject.Inject
 
 class CaptureTaskUseCase @Inject constructor(
     private val timeParser: TimeParser,
-    private val llmParserRepository: LlmParserRepository,
+    private val scheduleInterpreter: ScheduleInterpreter,
     private val taskRepository: TaskRepository,
     private val logEventUseCase: LogEventUseCase,
     private val userPreferences: UserPreferences,
@@ -67,7 +70,7 @@ class CaptureTaskUseCase @Inject constructor(
         )
     }
 
-    /** 입력 중 미리보기용 초안. 저장하지 않고, AI 해석도 부르지 않는다. 입력이 비면 null */
+    /** 입력 중 미리보기용 초안. 저장하지 않고, AI도 부르지 않아 바로 나온다. 입력이 비면 null */
     suspend fun previewDraft(rawInput: String): CaptureDraft? =
         when (val preview = preview(rawInput)) {
             PreviewResult.Empty -> null
@@ -75,12 +78,65 @@ class CaptureTaskUseCase @Inject constructor(
         }
 
     /**
-     * 미리보기에서 사용자가 고친 초안을 그대로 저장한다. 원문을 다시 파싱하지 않는다.
-     * 날짜·시간을 직접 고쳤으면 parserType = MANUAL.
+     * 입력이 멈췄을 때 AI(온디바이스 우선, 클라우드 폴백)로 다시 해석한 초안.
+     * AI를 쓸 수 없거나 AI가 일정을 만들지 못하면 null이고, 그때는 기본 파서의 미리보기를 그대로 둔다.
+     */
+    suspend fun previewDraftWithAi(rawInput: String): CaptureDraft? {
+        val trimmed = rawInput.trim()
+        if (trimmed.isBlank()) return null
+
+        val isPremium = premiumEntitlementRepository.isPremiumNow()
+        val ai = parseWithAi(
+            trimmed = trimmed,
+            segmentResolver = LifeSegmentResolver(userPreferences.getLifeScheduleSync(), isPremium),
+            calendarResolver = calendarResolverFor(isPremium),
+            timeoutMs = AI_PREVIEW_TIMEOUT_MS,
+        ) ?: return null
+        return ai.result.toDraft(trimmed, ai.source.toParserType())
+    }
+
+    private data class AiParse(val result: TimeParseResult, val source: AiSource)
+
+    /**
+     * 모델이 문장을 "제목 + 시간 표현"으로 바꾸고, 실제 시각은 기기 안의 파서가 계산한다.
+     * 캘린더와 생활 패턴은 모델에 보내지 않는다.
+     */
+    private suspend fun parseWithAi(
+        trimmed: String,
+        segmentResolver: LifeSegmentResolver,
+        calendarResolver: CalendarContextResolver?,
+        timeoutMs: Long,
+    ): AiParse? {
+        val interpretation = withTimeoutOrNull(timeoutMs) { scheduleInterpreter.interpret(trimmed) }
+            ?: return null
+        val result = AiScheduleResolver.resolve(
+            rawInput = trimmed,
+            interpretation = interpretation,
+            parser = timeParser,
+            segmentResolver = segmentResolver,
+            calendarResolver = calendarResolver,
+        ) ?: return null
+        return AiParse(result, interpretation.source)
+    }
+
+    private fun calendarResolverFor(isPremium: Boolean): CalendarContextResolver? =
+        if (isPremium) CalendarContextResolver(calendarProviderClient::findNearestEventByKeywords) else null
+
+    private fun AiSource.toParserType(): ParserType = when (this) {
+        AiSource.ON_DEVICE -> ParserType.AI_ON_DEVICE
+        AiSource.CLOUD -> ParserType.AI_CLOUD
+    }
+
+    /**
+     * 미리보기 초안을 그대로 저장한다. 원문을 다시 파싱하지 않는다.
+     * 날짜·시간을 직접 고쳤으면 parserType = MANUAL, 아니면 초안을 만든 해석기.
+     *
+     * @param edited 사용자가 미리보기를 고쳤는지. AI 미리보기를 고치지 않고 보낸 경우는 false
      */
     suspend fun commitDraft(
         draft: CaptureDraft,
         source: String = AnalyticsEvents.Source.APP,
+        edited: Boolean = true,
     ): CaptureResult {
         val trimmed = draft.rawInput.trim()
         if (trimmed.isBlank()) return CaptureResult.Empty
@@ -89,12 +145,12 @@ class CaptureTaskUseCase @Inject constructor(
         return save(
             trimmed = trimmed,
             parseResult = parseResult,
-            parserUsed = if (draft.timeEdited) ParserType.MANUAL else ParserType.LOCAL,
+            parserUsed = if (draft.timeEdited) ParserType.MANUAL else draft.source,
             isPremium = premiumEntitlementRepository.isPremiumNow(),
             accumulatedPlusFeatures = parseResult.triggeredPlusFeatures(),
             parseDuration = 0L,
             source = source,
-            previewEdited = true,
+            previewEdited = edited,
         )
     }
 
@@ -150,10 +206,19 @@ class CaptureTaskUseCase @Inject constructor(
                     AnalyticsEvents.Param.INPUT_LENGTH to inputLengthBucket(trimmed.length),
                 ),
             )
-            parseResult = llmParserRepository.parseFallback(trimmed, fallbackHint)
-            parserUsed = ParserType.LLM_FALLBACK
-            // 폴백 결과의 features도 누적
-            accumulatedPlusFeatures = accumulatedPlusFeatures + parseResult.triggeredPlusFeatures()
+        }
+
+        // AI 해석이 기본이다. 기본 파서가 이미 일정을 만들었으면 짧게만 기다려 즉시성을 지키고,
+        // 못 만들었으면 더 기다린다. AI가 일정을 만들지 못하면 기본 파서 결과를 쓴다.
+        val aiTimeoutMs = if (parseResult is TimeParseResult.Scheduled) {
+            AI_COMMIT_TIMEOUT_WHEN_PARSED_MS
+        } else {
+            AI_COMMIT_TIMEOUT_MS
+        }
+        parseWithAi(trimmed, segmentResolver, calendarResolver, aiTimeoutMs)?.let { ai ->
+            parseResult = ai.result
+            parserUsed = ai.source.toParserType()
+            accumulatedPlusFeatures = accumulatedPlusFeatures + ai.result.triggeredPlusFeatures()
         }
 
         val parseDuration = System.currentTimeMillis() - startTime
@@ -433,6 +498,15 @@ class CaptureTaskUseCase @Inject constructor(
         }
 
         return result
+    }
+
+    private companion object {
+        /** 입력이 멈춘 뒤 미리보기를 AI로 다시 해석할 때 */
+        const val AI_PREVIEW_TIMEOUT_MS = 8_000L
+        /** 저장 시, 기본 파서가 일정을 만들지 못했을 때 */
+        const val AI_COMMIT_TIMEOUT_MS = 5_000L
+        /** 저장 시, 기본 파서가 이미 일정을 만들었을 때 */
+        const val AI_COMMIT_TIMEOUT_WHEN_PARSED_MS = 1_500L
     }
 
     /** 하위 호환: 기존 invoke()는 commit으로 위임 */

@@ -242,6 +242,7 @@ fun CaptureScreen(
                 onDiscard = viewModel::discardDraftEdits,
                 onSubmit = viewModel::onSubmit,
                 modifier = Modifier.padding(top = 8.dp),
+                isAiInterpreting = uiState.isAiInterpreting,
             )
         } else {
             LazyRow(
