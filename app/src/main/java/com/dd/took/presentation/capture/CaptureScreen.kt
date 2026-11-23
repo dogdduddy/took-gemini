@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
@@ -65,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -88,6 +90,7 @@ import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
 import com.dd.took.util.TaskTimeLabels
 import com.dd.took.util.toDisplayTime
+import com.dd.took.presentation.voice.VoiceCaptureActivity
 import com.dd.took.util.tr
 import kotlinx.coroutines.delay
 
@@ -334,21 +337,32 @@ fun CaptureScreen(
                 )
             }
 
+            // 입력창이 비어 있으면 마이크(음성 입력), 글자가 있으면 보내기
+            val showMic = uiState.inputText.text.isBlank() && !uiState.isDraftLocked
+            val voiceContext = LocalContext.current
             Surface(
                 modifier = Modifier.size(40.dp),
                 shape = CircleShape,
-                color = colors.accent.copy(alpha = if (uiState.inputText.text.isNotBlank()) 1f else 0.4f),
+                color = colors.accent,
             ) {
-                IconButton(
-                    onClick = viewModel::onSubmit,
-                    enabled = uiState.inputText.text.isNotBlank(),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = tr("저장", "Save"),
-                        tint = colors.white,
-                        modifier = Modifier.size(20.dp),
-                    )
+                if (showMic) {
+                    IconButton(onClick = { voiceContext.startActivity(VoiceCaptureActivity.intent(voiceContext)) }) {
+                        Icon(
+                            Icons.Default.Mic,
+                            contentDescription = tr("음성으로 입력", "Speak"),
+                            tint = colors.white,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    IconButton(onClick = viewModel::onSubmit) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Send,
+                            contentDescription = tr("저장", "Save"),
+                            tint = colors.white,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }

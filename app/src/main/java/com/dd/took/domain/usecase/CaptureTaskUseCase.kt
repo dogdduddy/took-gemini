@@ -5,6 +5,7 @@ import com.dd.took.data.local.calendar.CalendarProviderClient
 import com.dd.took.domain.ai.AiScheduleResolver
 import com.dd.took.domain.ai.AiSource
 import com.dd.took.domain.ai.ScheduleInterpreter
+import com.dd.took.domain.ai.VoiceInterpretation
 import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.domain.analytics.AnalyticsLogger
 import com.dd.took.domain.analytics.dayOfWeek
@@ -94,6 +95,43 @@ class CaptureTaskUseCase @Inject constructor(
             timeoutMs = AI_PREVIEW_TIMEOUT_MS,
         ) ?: return null
         return ai.result.toDraft(trimmed, ai.source.toParserType())
+    }
+
+    /**
+     * 음성 메모를 저장한다. 모델이 받아쓴 문장을 원문으로 쓰고, 시각은 기기 안의 파서가 계산한다.
+     * 모델이 시간 표현을 주지 않았으면 받아쓴 문장을 기본 파서로 한 번 더 본다.
+     */
+    suspend fun commitVoice(
+        voice: VoiceInterpretation,
+        source: String = AnalyticsEvents.Source.VOICE,
+    ): CaptureResult {
+        val trimmed = voice.transcript.trim().ifBlank { voice.interpretation.title.trim() }
+        if (trimmed.isBlank()) return CaptureResult.Empty
+
+        val startTime = System.currentTimeMillis()
+        val isPremium = premiumEntitlementRepository.isPremiumNow()
+        val segmentResolver = LifeSegmentResolver(userPreferences.getLifeScheduleSync(), isPremium)
+        val calendarResolver = calendarResolverFor(isPremium)
+
+        val aiResult = AiScheduleResolver.resolve(
+            rawInput = trimmed,
+            interpretation = voice.interpretation,
+            parser = timeParser,
+            segmentResolver = segmentResolver,
+            calendarResolver = calendarResolver,
+        )
+        val parseResult = aiResult ?: timeParser.parse(trimmed, segmentResolver, calendarResolver)
+
+        return save(
+            trimmed = trimmed,
+            parseResult = parseResult,
+            parserUsed = if (aiResult != null) ParserType.AI_CLOUD else ParserType.LOCAL,
+            isPremium = isPremium,
+            accumulatedPlusFeatures = parseResult.triggeredPlusFeatures(),
+            parseDuration = System.currentTimeMillis() - startTime,
+            source = source,
+            previewEdited = false,
+        )
     }
 
     private data class AiParse(val result: TimeParseResult, val source: AiSource)

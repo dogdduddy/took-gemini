@@ -8,6 +8,7 @@ import com.dd.took.domain.ai.AiStatus
 import com.dd.took.domain.ai.Interpretation
 import com.dd.took.domain.ai.OnDeviceState
 import com.dd.took.domain.ai.ScheduleInterpreter
+import com.dd.took.domain.ai.VoiceInterpretation
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceMode
@@ -16,6 +17,7 @@ import com.google.firebase.ai.OnDeviceConfig
 import com.google.firebase.ai.OnDeviceModelOption
 import com.google.firebase.ai.OnDeviceModelStatus
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.PublicPreviewAPI
 import kotlinx.coroutines.CancellationException
@@ -92,6 +94,30 @@ class FirebaseScheduleInterpreter @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "interpret failed: ${e.javaClass.simpleName}: ${e.message}")
+            null
+        }
+    }
+
+    override suspend fun interpretAudio(audio: ByteArray, mimeType: String): VoiceInterpretation? {
+        if (!userPreferences.settings.first().cloudAiEnabled) return null
+        return try {
+            val request = content {
+                inlineData(audio, mimeType)
+                text(SchedulePrompt.buildForAudio())
+            }
+            // 온디바이스 모델은 음성 입력을 받지 못한다. 음성은 항상 클라우드 모델이 처리한다.
+            val intent = model(option = null, cloudAllowed = true)
+                .generateObject(VoiceScheduleIntent.firebaseAISchema(), request)
+                .getObject() ?: return null
+            if (intent.transcript.isBlank() && intent.title.isBlank()) return null
+            VoiceInterpretation(
+                transcript = intent.transcript,
+                interpretation = Interpretation(intent.title, intent.timeExpression, AiSource.CLOUD),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "interpretAudio failed: ${e.javaClass.simpleName}: ${e.message}")
             null
         }
     }

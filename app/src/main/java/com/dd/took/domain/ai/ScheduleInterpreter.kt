@@ -16,7 +16,19 @@ data class Interpretation(
     val source: AiSource,
 )
 
+/** 음성 녹음을 해석한 결과: 받아쓴 문장과 그 해석 */
+data class VoiceInterpretation(
+    val transcript: String,
+    val interpretation: Interpretation,
+)
+
 interface ScheduleInterpreter {
     /** 해석하지 못했거나(모델 없음, 오프라인, 오류) AI가 꺼져 있으면 null */
     suspend fun interpret(input: String): Interpretation?
+
+    /**
+     * 음성 녹음을 받아쓰고 해석한다. 온디바이스 모델은 음성을 받지 못해 항상 클라우드에서 처리한다.
+     * 클라우드 AI가 꺼져 있거나 실패하면 null
+     */
+    suspend fun interpretAudio(audio: ByteArray, mimeType: String): VoiceInterpretation?
 }

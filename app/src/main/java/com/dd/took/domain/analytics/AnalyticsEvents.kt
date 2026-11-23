@@ -109,6 +109,7 @@ object AnalyticsEvents {
         const val MANUAL = "manual"
         const val NAG = "nag"
         const val BUFFER = "buffer"
+        const val VOICE = "voice"
     }
 
     object PermissionType {

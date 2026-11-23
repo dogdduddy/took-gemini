@@ -2,4 +2,13 @@
 <resources>
     <!-- Took theme is fully Compose-based; this stub satisfies manifest -->
     <style name="Theme.Took" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- 다른 화면 위에 뜨는 음성 입력 화면용 -->
+    <style name="Theme.Took.Overlay" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

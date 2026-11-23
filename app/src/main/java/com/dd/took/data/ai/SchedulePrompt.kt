@@ -48,6 +48,22 @@ object SchedulePrompt {
     """.trimIndent()
 
     fun build(note: String): String = buildString {
+        appendInstructionsAndExamples()
+        append("note: ").append(note.trim())
+    }
+
+    /** 음성 녹음과 함께 보내는 프롬프트. 받아쓴 문장(transcript)도 함께 돌려받는다 */
+    fun buildForAudio(): String = buildString {
+        appendInstructionsAndExamples()
+        append(
+            "The note is the attached voice recording. " +
+                "transcript: write the words spoken, in the language they were spoken. " +
+                "Then fill title and timeExpression from that note. " +
+                "If the recording has no speech, return empty strings.",
+        )
+    }
+
+    private fun StringBuilder.appendInstructionsAndExamples() {
         append(INSTRUCTIONS)
         append('\n')
         EXAMPLES.forEach { (input, title, time) ->
@@ -55,6 +71,5 @@ object SchedulePrompt {
             append("title: ").append(title).append('\n')
             append("timeExpression: ").append(time).append("\n\n")
         }
-        append("note: ").append(note.trim())
     }
 }

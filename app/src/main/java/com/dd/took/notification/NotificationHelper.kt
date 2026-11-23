@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.dd.took.R
 import com.dd.took.presentation.MainActivity
+import com.dd.took.presentation.voice.VoiceCaptureActivity
 import com.dd.took.util.tr
 
 object NotificationHelper {
@@ -33,6 +34,7 @@ object NotificationHelper {
     private const val RC_RESCHEDULE = 5
     private const val RC_QUICK_CAPTURE = 0xCAFE
     private const val RC_QUICK_CAPTURE_DISMISSED = 0xCAFC
+    private const val RC_QUICK_CAPTURE_VOICE = 0xCAFB
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -322,6 +324,19 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        // 음성 버튼: 다른 화면 위에 음성 입력 화면을 띄운다
+        val voicePendingIntent = PendingIntent.getActivity(
+            context,
+            RC_QUICK_CAPTURE_VOICE,
+            VoiceCaptureActivity.intent(context, fromNotification = true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val voiceAction = NotificationCompat.Action.Builder(
+            R.drawable.ic_launcher_foreground,
+            tr("음성으로 입력", "Speak"),
+            voicePendingIntent,
+        ).build()
+
         // 사용자가 알림을 스와이프로 지웠을 때 5분 후 자동 복원
         val dismissIntent = Intent(context, QuickCaptureRestoreReceiver::class.java).apply {
             action = QuickCaptureRestoreReceiver.ACTION_DISMISSED
@@ -343,6 +358,7 @@ object NotificationHelper {
             .setContentIntent(tapPendingIntent)
             .setDeleteIntent(dismissPendingIntent)
             .addAction(replyAction)
+            .addAction(voiceAction)
             .setSilent(true)
             .build()
     }
