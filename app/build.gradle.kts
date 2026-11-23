@@ -25,6 +25,10 @@ fun signingValue(propertyKey: String, envKey: String): String? =
     localProperties.getProperty(propertyKey)?.takeIf { it.isNotBlank() }
         ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
 
+// 테스트 배포용 App Check 디버그 토큰(UUID). 지정하면 그 빌드를 설치한 모든 기기가 같은 토큰을 쓴다.
+// 저장소에 커밋하지 않는다: local.properties의 appCheckDebugToken 또는 환경변수에서만 읽는다.
+val appCheckDebugToken = signingValue("appCheckDebugToken", "TOOK_APP_CHECK_DEBUG_TOKEN").orEmpty()
+
 val releaseStoreFile = rootProject.file(
     signingValue("releaseStoreFile", "TOOK_RELEASE_STORE_FILE") ?: "key/took-release-key.jks"
 )
@@ -74,6 +78,8 @@ android {
             buildConfigField("String", "PREMIUM_SUBSCRIPTION_PRODUCT_ID", "\"took_premium_monthly\"")
             buildConfigField("String", "DEVELOPER_GOOGLE_SUB", buildConfigString(localProperties.getProperty("developerGoogleSub")))
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(localProperties.getProperty("googleWebClientId")))
+
+            buildConfigField("String", "APP_CHECK_DEBUG_TOKEN", buildConfigString(appCheckDebugToken))
 
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
