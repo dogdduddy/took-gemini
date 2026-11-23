@@ -3,6 +3,7 @@
     <string name="app_name">Took</string>
     <string name="widget_label">Took 위젯</string>
     <string name="share_label">툭에 일정 등록</string>
+    <string name="voice_launcher_label">툭 음성</string>
 
     <!-- Navigation -->
     <string name="nav_capture">일정</string>

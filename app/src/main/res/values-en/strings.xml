@@ -2,4 +2,5 @@
 <resources>
     <string name="widget_label">Took widget</string>
     <string name="share_label">Add to Took</string>
+    <string name="voice_launcher_label">Took Voice</string>
 </resources>

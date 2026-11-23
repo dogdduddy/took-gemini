@@ -51,11 +51,31 @@
         <!-- 음성 입력: 알림바나 앱에서 열리며 다른 화면 위에 뜬다 -->
         <activity
             android:name=".presentation.voice.VoiceCaptureActivity"
-            android:exported="false"
+            android:exported="true"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:taskAffinity=""
-            android:theme="@style/Theme.Took.Overlay" />
+            android:theme="@style/Theme.Took.Overlay">
+            <!-- 기기의 디지털 어시스턴트 앱으로 고를 수 있게 한다 (측면 버튼 길게 누르기 등) -->
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- 음성 입력으로 바로 가는 별도 아이콘. 삼성 측면 버튼의 "앱 열기"나 홈 화면에서 쓴다 -->
+        <activity-alias
+            android:name=".presentation.voice.VoiceLauncher"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/voice_launcher_label"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".presentation.voice.VoiceCaptureActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 공유로 등록: 다른 앱에서 스크린샷이나 글을 Took으로 공유하면 일정으로 등록한다 -->
         <activity
