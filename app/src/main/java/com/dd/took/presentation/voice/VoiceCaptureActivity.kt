@@ -250,7 +250,7 @@ internal fun headline(state: VoiceCaptureState): String = when (state) {
 
 internal fun detail(state: VoiceCaptureState): String = when (state) {
     VoiceCaptureState.Recording -> tr("예: \"내일 퇴근하고 장보기\"", "For example: \"groceries tomorrow after work\"")
-    VoiceCaptureState.Interpreting -> tr("Gemini · 클라우드에서 해석", "Gemini · interpreted in the cloud")
+    VoiceCaptureState.Interpreting -> "Gemini"
     is VoiceCaptureState.Done -> state.transcript.takeIf { it.isNotBlank() }?.let { "\"$it\"" }.orEmpty()
     else -> ""
 }

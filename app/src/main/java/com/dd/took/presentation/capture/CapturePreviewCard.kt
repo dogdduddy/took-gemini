@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -162,7 +163,7 @@ fun CapturePreviewCard(
 
             // ④ 누가 해석했는지: 기기 안의 모델인지, 클라우드인지
             aiSourceLabel(draft.source, isAiInterpreting)?.let { label ->
-                AiSourceRow(text = label)
+                AiSourceRow(text = label, isWorking = isAiInterpreting)
             }
         }
     }
@@ -170,27 +171,36 @@ fun CapturePreviewCard(
 
 /** AI가 만든 미리보기이거나 AI가 해석 중일 때만 표시한다. 사용자가 시간을 고친 뒤에도 출처는 남긴다 */
 internal fun aiSourceLabel(source: ParserType, isAiInterpreting: Boolean): String? = when {
-    isAiInterpreting -> tr("AI가 다시 읽는 중…", "AI is reading it again…")
+    isAiInterpreting -> tr("Gemini가 읽는 중", "Gemini is reading")
     source == ParserType.AI_ON_DEVICE -> tr("Gemini Nano · 기기 안에서 해석", "Gemini Nano · interpreted on device")
-    source == ParserType.AI_CLOUD -> tr("Gemini · 클라우드에서 해석", "Gemini · interpreted in the cloud")
+    source == ParserType.AI_CLOUD -> "Gemini"
     else -> null
 }
 
 @Composable
-private fun AiSourceRow(text: String) {
+private fun AiSourceRow(text: String, isWorking: Boolean) {
     val colors = LocalTookColors.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 8.dp)) {
-        Icon(
-            Icons.Default.AutoAwesome,
-            contentDescription = null,
-            tint = colors.accent,
-            modifier = Modifier.size(12.dp),
-        )
-        Spacer(Modifier.size(4.dp))
+        if (isWorking) {
+            // 해석 중에는 돌아가는 원으로 지금 일하고 있음을 보여 준다
+            CircularProgressIndicator(
+                color = colors.accent,
+                strokeWidth = 1.5.dp,
+                modifier = Modifier.size(12.dp),
+            )
+        } else {
+            Icon(
+                Icons.Default.AutoAwesome,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(12.dp),
+            )
+        }
+        Spacer(Modifier.size(6.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = colors.textMuted,
+            color = if (isWorking) colors.accentDark else colors.textMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
