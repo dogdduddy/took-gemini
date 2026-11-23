@@ -1,5 +1,9 @@
 package com.dd.took.presentation.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import com.dd.took.ai.AppCheckInstaller
 import com.dd.took.domain.ai.AiStatus
 import com.dd.took.domain.ai.OnDeviceState
 import android.Manifest
@@ -276,7 +280,20 @@ fun SettingsScreen(
                 label = tr("기기 안의 AI", "On-device AI"),
                 value = onDeviceAiLabel(uiState.aiStatus),
             )
-            SettingsToggleRow(
+// 디버그 빌드: App Check 디버그 토큰을 눌러서 복사 (Firebase 콘솔에 등록해야 클라우드 호출이 통과한다)
+            val debugToken = remember { AppCheckInstaller.debugToken(context) }
+            if (debugToken != null) {
+                SettingsRow(
+                    label = tr("App Check 디버그 토큰", "App Check debug token"),
+                    value = tr("눌러서 복사", "Tap to copy"),
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("App Check debug token", debugToken))
+                        Toast.makeText(context, tr("복사했어요", "Copied"), Toast.LENGTH_SHORT).show()
+                    },
+                )
+            }
+                        SettingsToggleRow(
                 label = tr("클라우드 AI 사용", "Use cloud AI"),
                 description = tr(
                     "기기 안의 AI(Gemini Nano)를 쓸 수 없을 때 입력한 문장을 Google의 Gemini로 보내 해석합니다. " +
