@@ -275,27 +275,6 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection(tr("버튼으로 음성 입력", "Voice input from a button")) {
-            SettingsRow(
-                label = tr("디지털 어시스턴트 앱으로 지정", "Set as digital assistant app"),
-                value = tr("설정 열기", "Open settings"),
-                last = true,
-                onClick = { openAssistantSettings(context) },
-            )
-            Text(
-                text = tr(
-                    "측면 버튼을 길게 눌러 툭 음성 입력을 열려면 디지털 어시스턴트 앱을 툭으로 바꾸세요. " +
-                        "두 번 눌러 열려면 기기 설정 → 유용한 기능 → 측면 버튼 → 두 번 누르기 → 앱 열기에서 '툭 음성'을 고르세요.",
-                    "To open Took voice input by holding the side button, set Took as the digital assistant app. " +
-                        "To open it with a double press, go to device Settings → Advanced features → Side button → " +
-                        "Double press → Open app and choose 'Took Voice'.",
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalTookColors.current.textMuted,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-            )
-        }
-
         SettingsSection(tr("AI 해석", "AI interpretation")) {
             SettingsRow(
                 label = tr("기기 안의 AI", "On-device AI"),
@@ -897,19 +876,4 @@ internal fun onDeviceAiLabel(status: AiStatus): String = when (status.onDeviceSt
     OnDeviceState.AVAILABLE -> status.onDeviceModel ?: tr("사용 중", "In use")
     OnDeviceState.DOWNLOADING -> tr("모델 받는 중", "Downloading model")
     OnDeviceState.UNAVAILABLE -> tr("이 기기는 지원하지 않음", "Not supported on this device")
-}
-
-/** 기기의 디지털 어시스턴트 앱 선택 화면을 연다. 없으면 기본 앱 설정, 그것도 없으면 설정 첫 화면 */
-private fun openAssistantSettings(context: Context) {
-    val candidates = listOf(
-        Settings.ACTION_VOICE_INPUT_SETTINGS,
-        Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
-        Settings.ACTION_SETTINGS,
-    )
-    for (action in candidates) {
-        val opened = runCatching {
-            context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
-        if (opened) return
-    }
 }
