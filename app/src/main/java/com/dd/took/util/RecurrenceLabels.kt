@@ -8,9 +8,9 @@ import kotlinx.datetime.DayOfWeek
 object RecurrenceLabels {
 
     fun describe(rule: RecurrenceRule): String = when (rule.type) {
-        RecurrenceType.DAILY -> "매일"
+        RecurrenceType.DAILY -> tr("매일", "Every day")
         RecurrenceType.WEEKLY -> describeWeekly(rule.daysOfWeek, rule.interval)
-        RecurrenceType.MONTHLY -> "매달 ${dayOfMonthLabel(rule.dayOfMonth)}"
+        RecurrenceType.MONTHLY -> describeMonthly(listOf(rule.dayOfMonth))
     }
 
     /**
@@ -19,32 +19,51 @@ object RecurrenceLabels {
      */
     fun describeAll(rules: List<RecurrenceRule>): String? {
         if (rules.isEmpty()) return null
-        if (rules.any { it.type == RecurrenceType.DAILY }) return "매일"
+        if (rules.any { it.type == RecurrenceType.DAILY }) return tr("매일", "Every day")
         val first = rules.first()
         return when {
             rules.all { it.type == RecurrenceType.WEEKLY && it.interval == first.interval } ->
                 describeWeekly(rules.flatMap { it.daysOfWeek }.toSet(), first.interval)
-            rules.all { it.type == RecurrenceType.MONTHLY } -> {
-                val days = rules.map { it.dayOfMonth }.distinct().sorted()
-                "매달 " + days.joinToString("·") { dayOfMonthLabel(it) }
-            }
-            else -> describe(first) + " 외"
+            rules.all { it.type == RecurrenceType.MONTHLY } ->
+                describeMonthly(rules.map { it.dayOfMonth }.distinct().sorted())
+            else -> tr(describe(first) + " 외", describe(first) + " and more")
         }
     }
 
+    private fun describeMonthly(days: List<Int>): String = tr(
+        "매달 " + days.joinToString("·") { dayOfMonthLabel(it) },
+        "Every month on " + days.joinToString(", ") { dayOfMonthLabelEn(it) },
+    )
+
     private fun describeWeekly(days: Set<DayOfWeek>, interval: Int): String {
+        val sorted = days.sortedBy { it.value }
+        if (!AppLanguage.isKorean) {
+            val prefixEn = if (interval == 1) "Every" else "Every other"
+            return when {
+                sorted.isEmpty() -> "$prefixEn week"
+                days == WEEKEND -> "$prefixEn weekend"
+                days == WEEKDAYS -> "$prefixEn weekday"
+                else -> "$prefixEn " + sorted.joinToString(", ") { dayNameEn(it) }
+            }
+        }
         val prefix = if (interval == 1) "매주" else "격주"
-        val names = days.sortedBy { it.value }.map { dayName(it) }
-        val nameSet = names.toSet()
+        val names = sorted.map { dayName(it) }
         return when {
-            nameSet.isEmpty() -> prefix
-            nameSet == setOf("토", "일") -> "$prefix 주말"
-            nameSet == setOf("월", "화", "수", "목", "금") -> "$prefix 평일"
+            names.isEmpty() -> prefix
+            days == WEEKEND -> "$prefix 주말"
+            days == WEEKDAYS -> "$prefix 평일"
             else -> "$prefix ${names.joinToString("·")}요일"
         }
     }
 
+    private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+    private val WEEKDAYS = setOf(
+        DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
+    )
+
     private fun dayOfMonthLabel(day: Int): String = if (day >= 31) "말일" else "${day}일"
+
+    private fun dayOfMonthLabelEn(day: Int): String = if (day >= 31) "the last day" else "day $day"
 
     private fun dayName(day: DayOfWeek): String = when (day) {
         DayOfWeek.MONDAY -> "월"
@@ -54,6 +73,17 @@ object RecurrenceLabels {
         DayOfWeek.FRIDAY -> "금"
         DayOfWeek.SATURDAY -> "토"
         DayOfWeek.SUNDAY -> "일"
+        else -> ""
+    }
+
+    private fun dayNameEn(day: DayOfWeek): String = when (day) {
+        DayOfWeek.MONDAY -> "Mon"
+        DayOfWeek.TUESDAY -> "Tue"
+        DayOfWeek.WEDNESDAY -> "Wed"
+        DayOfWeek.THURSDAY -> "Thu"
+        DayOfWeek.FRIDAY -> "Fri"
+        DayOfWeek.SATURDAY -> "Sat"
+        DayOfWeek.SUNDAY -> "Sun"
         else -> ""
     }
 }

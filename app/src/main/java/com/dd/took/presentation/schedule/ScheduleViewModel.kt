@@ -9,6 +9,7 @@ import com.dd.took.domain.usecase.CompleteTaskUseCase
 import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
 import com.dd.took.util.RelativeDateFormatter
+import com.dd.took.util.tr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +83,7 @@ class ScheduleViewModel @Inject constructor(
         dismissRescheduleSheet()
         viewModelScope.launch {
             taskRepository.reschedule(taskId, scheduledAt)
-            _messages.emit("일정을 옮겼어요 · ${RelativeDateFormatter.format(scheduledAt)}")
+            _messages.emit(tr("일정을 옮겼어요 · ${RelativeDateFormatter.format(scheduledAt)}", "Task moved · ${RelativeDateFormatter.format(scheduledAt)}"))
         }
     }
 
@@ -91,7 +92,7 @@ class ScheduleViewModel @Inject constructor(
         dismissActionSheet()
         viewModelScope.launch {
             completeTaskUseCase(taskId, task.nagCount)
-            _messages.emit("완료했어요")
+            _messages.emit(tr("완료했어요", "Done"))
         }
     }
 
@@ -99,7 +100,7 @@ class ScheduleViewModel @Inject constructor(
         dismissActionSheet()
         viewModelScope.launch {
             taskRepository.stopRecurrence(taskId)
-            _messages.emit("반복을 멈췄어요. 이번 일정은 그대로 남아요")
+            _messages.emit(tr("반복을 멈췄어요. 이번 일정은 그대로 남아요", "Stopped repeating. This task stays"))
         }
     }
 
@@ -122,7 +123,7 @@ class ScheduleViewModel @Inject constructor(
             } else {
                 deleteTaskUseCase(pending.taskId)
             }
-            _messages.emit("일정을 삭제했어요")
+            _messages.emit(tr("일정을 삭제했어요", "Task deleted"))
         }
     }
 }

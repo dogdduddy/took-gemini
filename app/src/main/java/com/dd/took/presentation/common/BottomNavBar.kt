@@ -28,6 +28,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.navigation.Screen
+import com.dd.took.util.tr
 
 private data class NavItem(
     val screen: Screen,
@@ -36,9 +37,9 @@ private data class NavItem(
 )
 
 private val navItems = listOf(
-    NavItem(Screen.Capture, "일정", Icons.Default.AddCircleOutline),
-    NavItem(Screen.Buffer, "나중에", Icons.Default.Inbox),
-    NavItem(Screen.Settings, "설정", Icons.Default.Settings),
+    NavItem(Screen.Capture, tr("일정", "Schedule"), Icons.Default.AddCircleOutline),
+    NavItem(Screen.Buffer, tr("나중에", "Later"), Icons.Default.Inbox),
+    NavItem(Screen.Settings, tr("설정", "Settings"), Icons.Default.Settings),
 )
 
 @Composable

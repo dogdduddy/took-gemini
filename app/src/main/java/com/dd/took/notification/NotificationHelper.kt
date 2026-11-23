@@ -10,6 +10,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.dd.took.R
 import com.dd.took.presentation.MainActivity
+import com.dd.took.util.tr
 
 object NotificationHelper {
     const val CHANNEL_NAG = "nag_channel"
@@ -38,27 +39,27 @@ object NotificationHelper {
 
         val nagChannel = NotificationChannel(
             CHANNEL_NAG,
-            "집요한 알림",
+            tr("집요한 알림", "Persistent reminders"),
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "예약된 태스크가 완료될 때까지 반복 알림"
+            description = tr("예약된 태스크가 완료될 때까지 반복 알림", "Repeats reminders until a scheduled task is done")
             enableVibration(true)
         }
 
         val reviewChannel = NotificationChannel(
             CHANNEL_REVIEW,
-            "나이트 리뷰",
+            tr("나이트 리뷰", "Night review"),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "'나중에'에 쌓인 태스크 확인 알림"
+            description = tr("'나중에'에 쌓인 태스크 확인 알림", "Reminder to check the tasks piled up in 'Later'")
         }
 
         val quickCaptureChannel = NotificationChannel(
             CHANNEL_QUICK_CAPTURE,
-            "빠른 캡처",
+            tr("빠른 캡처", "Quick capture"),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "알림에서 바로 일정을 입력할 수 있어요"
+            description = tr("알림에서 바로 일정을 입력할 수 있어요", "Add tasks right from the notification")
             setShowBadge(false)
         }
 
@@ -100,48 +101,48 @@ object NotificationHelper {
         when {
             snoozeCount >= 5 -> {
                 // 5회 이상: [버퍼로 이동] [유지]
-                builder.setContentText("몇 번이나 미뤘어요. 나중에 처리할까요?")
+                builder.setContentText(tr("몇 번이나 미뤘어요. 나중에 처리할까요?", "You've snoozed this several times. Handle it later?"))
                 builder.addAction(
                     android.R.drawable.ic_menu_agenda,
-                    "나중에로 옮기기",
+                    tr("나중에로 옮기기", "Move to Later"),
                     makeBufferMovePendingIntent(context, taskId),
                 )
                 builder.addAction(
                     android.R.drawable.ic_menu_rotate,
-                    "유지",
+                    tr("유지", "Keep"),
                     makeKeepPendingIntent(context, taskId),
                 )
             }
             snoozeCount >= 3 -> {
                 // 3-4회: [시간 재설정] [완료]
-                builder.setContentText("미루기 횟수: ${snoozeCount}회. 시간을 다시 정할까요?")
+                builder.setContentText(tr("미루기 횟수: ${snoozeCount}회. 시간을 다시 정할까요?", "Snoozed ${snoozeCount} times. Set a new time?"))
                 builder.addAction(
                     android.R.drawable.ic_menu_edit,
-                    "시간 재설정",
+                    tr("시간 재설정", "Reschedule"),
                     makeReschedulePendingIntent(context, taskId),
                 )
                 builder.addAction(
                     android.R.drawable.ic_menu_send,
-                    "완료",
+                    tr("완료", "Done"),
                     completePendingIntent,
                 )
             }
             else -> {
                 // 0-2회: [30분 뒤] [1시간 뒤] [완료]
-                builder.setContentText("완료하거나 미뤄주세요")
+                builder.setContentText(tr("완료하거나 미뤄주세요", "Mark it done or snooze it"))
                 builder.addAction(
                     android.R.drawable.ic_popup_reminder,
-                    "30분 뒤",
+                    tr("30분 뒤", "In 30 min"),
                     makeSnoozePendingIntent(context, taskId, 30),
                 )
                 builder.addAction(
                     android.R.drawable.ic_popup_reminder,
-                    "1시간 뒤",
+                    tr("1시간 뒤", "In 1 hour"),
                     makeSnoozePendingIntent(context, taskId, 60),
                 )
                 builder.addAction(
                     android.R.drawable.ic_menu_send,
-                    "완료",
+                    tr("완료", "Done"),
                     completePendingIntent,
                 )
             }
@@ -233,8 +234,8 @@ object NotificationHelper {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_REVIEW)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("나중에 ${bufferCount}개 항목이 있어요")
-            .setContentText("탭하여 확인하세요")
+            .setContentTitle(tr("나중에 ${bufferCount}개 항목이 있어요", "Items in Later: ${bufferCount}"))
+            .setContentText(tr("탭하여 확인하세요", "Tap to check"))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -258,7 +259,7 @@ object NotificationHelper {
         val notification = buildQuickCaptureNotification(
             context,
             title = "took",
-            text = "탭하여 앱 열기 · 아래로 당겨서 바로 입력",
+            text = tr("탭하여 앱 열기 · 아래로 당겨서 바로 입력", "Tap to open the app · Pull down to type"),
         )
         try {
             NotificationManagerCompat.from(context)
@@ -272,7 +273,7 @@ object NotificationHelper {
         val notification = buildQuickCaptureNotification(
             context,
             title = message,
-            text = "아래로 당겨서 다시 입력",
+            text = tr("아래로 당겨서 다시 입력", "Pull down to type again"),
         )
         try {
             NotificationManagerCompat.from(context)
@@ -288,7 +289,7 @@ object NotificationHelper {
         text: String,
     ): android.app.Notification {
         val remoteInput = RemoteInput.Builder(KEY_QUICK_CAPTURE_TEXT)
-            .setLabel("일정을 입력하세요")
+            .setLabel(tr("일정을 입력하세요", "Enter a task"))
             .build()
 
         val replyIntent = Intent(context, QuickCaptureReceiver::class.java)
@@ -301,7 +302,7 @@ object NotificationHelper {
 
         val replyAction = NotificationCompat.Action.Builder(
             R.drawable.ic_launcher_foreground,
-            "일정 입력",
+            tr("일정 입력", "Add task"),
             replyPendingIntent,
         )
             .addRemoteInput(remoteInput)

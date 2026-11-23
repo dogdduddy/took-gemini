@@ -16,6 +16,7 @@ import com.dd.tookparser.LifeSchedule
 import com.dd.took.notification.NightReviewScheduler
 import com.dd.took.notification.NotificationHelper
 import com.dd.took.notification.QuickCaptureRestoreReceiver
+import com.dd.took.util.tr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,7 +91,7 @@ class SettingsViewModel @Inject constructor(
 
     fun onCalendarSignInResult(resultCode: Int, data: Intent?) {
         if (resultCode != Activity.RESULT_OK) {
-            _uiState.update { it.copy(calendarMessage = "캘린더 연결이 취소되었어요.") }
+            _uiState.update { it.copy(calendarMessage = tr("캘린더 연결이 취소되었어요.", "Calendar connection was canceled.")) }
             return
         }
 
@@ -112,9 +113,9 @@ class SettingsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     calendarMessage = if (result.connected) {
-                        "캘린더가 연결되었어요."
+                        tr("캘린더가 연결되었어요.", "Calendar connected.")
                     } else {
-                        result.errorMessage ?: "캘린더 연결에 실패했어요."
+                        result.errorMessage ?: tr("캘린더 연결에 실패했어요.", "Couldn't connect the calendar.")
                     },
                 )
             }

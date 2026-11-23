@@ -59,6 +59,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.Links
+import com.dd.took.util.tr
 
 @Composable
 fun OnboardingScreen(
@@ -125,10 +126,10 @@ private fun OnboardingConsentPage(
 
         val headlineText = buildAnnotatedString {
             withStyle(SpanStyle(color = colors.text)) {
-                append("서비스 이용을 위해,\n")
+                append(tr("서비스 이용을 위해,\n", "To use the service,\n"))
             }
             withStyle(SpanStyle(color = colors.accent)) {
-                append("동의가 필요해요.")
+                append(tr("동의가 필요해요.", "we need your consent."))
             }
         }
         Text(
@@ -144,7 +145,7 @@ private fun OnboardingConsentPage(
         Spacer(Modifier.weight(1f))
 
         Text(
-            text = "개인정보처리방침 보기",
+            text = tr("개인정보처리방침 보기", "View privacy policy"),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = FontWeight.SemiBold,
                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
@@ -160,8 +161,8 @@ private fun OnboardingConsentPage(
         ConsentCheckRow(
             checked = analyticsChecked,
             onToggle = onToggleAnalytics,
-            title = "[필수] 개인정보 처리방침 동의",
-            description = "화면 조회, 기능 사용 같은 앱 이용 통계를 수집해요. 입력한 내용은 포함되지 않아요.",
+            title = tr("[필수] 개인정보 처리방침 동의", "[Required] Agree to the privacy policy"),
+            description = tr("화면 조회, 기능 사용 같은 앱 이용 통계를 수집해요. 입력한 내용은 포함되지 않아요.", "We collect app usage statistics such as screen views and feature use. What you type is not included."),
         )
 
         Spacer(Modifier.height(12.dp))
@@ -169,15 +170,19 @@ private fun OnboardingConsentPage(
         ConsentCheckRow(
             checked = logChecked,
             onToggle = onToggleLog,
-            title = "[선택] 일정 인식(파서) 품질 개선 동의",
-            description = "입력한 문장을 익명으로 수집해 자동 등록 기능을 개선해요. 설정에서 언제든 끌 수 있어요.",
+            title = tr("[선택] 일정 인식(파서) 품질 개선 동의", "[Optional] Help improve task recognition (parser)"),
+            description = tr("입력한 문장을 익명으로 수집해 자동 등록 기능을 개선해요. 설정에서 언제든 끌 수 있어요.", "We collect the sentences you type anonymously to improve automatic scheduling. You can turn this off anytime in Settings."),
         )
 
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "*선택 동의 시 전화번호·이메일·카드번호·주민번호는 자동으로 가려요. " +
-                "이름·장소처럼 문장에 적은 그 밖의 내용은 그대로 수집돼요.",
+            text = tr(
+                "*선택 동의 시 전화번호·이메일·카드번호·주민번호는 자동으로 가려요. " +
+                    "이름·장소처럼 문장에 적은 그 밖의 내용은 그대로 수집돼요.",
+                "*If you opt in, phone numbers, emails, card numbers and resident registration numbers are masked automatically. " +
+                    "Anything else you write, such as names and places, is collected as is.",
+            ),
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Normal
             ),
@@ -191,7 +196,7 @@ private fun OnboardingConsentPage(
         Spacer(Modifier.height(16.dp))
 
         OnboardingPrimaryButton(
-            label = "동의하고 시작하기",
+            label = tr("동의하고 시작하기", "Agree and start"),
             onClick = onNext,
             enabled = analyticsChecked,
         )
@@ -271,10 +276,10 @@ private fun OnboardingValuePage(
 
         val headlineText = buildAnnotatedString {
             withStyle(SpanStyle(color = colors.text)) {
-                append("머릿속에 떠오른 일정,\n")
+                append(tr("머릿속에 떠오른 일정,\n", "Whatever comes to mind,\n"))
             }
             withStyle(SpanStyle(color = colors.accent)) {
-                append("톡 던지면 끝.")
+                append(tr("톡 던지면 끝.", "toss it in and you're done."))
             }
         }
         Text(
@@ -289,7 +294,7 @@ private fun OnboardingValuePage(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "한 줄 입력하면 앱이 알아서 시간을 찾아 일정에 등록 해요.",
+            text = tr("한 줄 입력하면 앱이 알아서 시간을 찾아 일정에 등록 해요.", "Type one line and the app finds the time and adds it to your schedule."),
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
             color = colors.textSec,
         )
@@ -298,9 +303,9 @@ private fun OnboardingValuePage(
 
         ExampleCard(
             rows = listOf(
-                "내일 3시 치과" to "내일 15:00",
-                "퇴근하고 마트" to "오늘 19:00",
-                "뚜띠 간식" to "\"다음에\"에 저장",
+                tr("내일 3시 치과", "dentist tomorrow 3pm") to tr("내일 15:00", "Tomorrow 15:00"),
+                tr("퇴근하고 마트", "groceries after work") to tr("오늘 19:00", "Today 19:00"),
+                tr("뚜띠 간식", "treats for Tutti") to tr("\"다음에\"에 저장", "Saved to \"Later\""),
             ),
         )
 
@@ -310,9 +315,9 @@ private fun OnboardingValuePage(
 
         Spacer(Modifier.height(16.dp))
 
-        OnboardingPrimaryButton(label = "다음", onClick = onNext)
+        OnboardingPrimaryButton(label = tr("다음", "Next"), onClick = onNext)
 
-        OnboardingGhostButton(label = "건너뛰기", onClick = onSkip)
+        OnboardingGhostButton(label = tr("건너뛰기", "Skip"), onClick = onSkip)
 
         Spacer(Modifier.height(32.dp))
     }
@@ -350,10 +355,10 @@ private fun OnboardingNotificationPage(
 
         val headlineText = buildAnnotatedString {
             withStyle(SpanStyle(color = colors.text)) {
-                append("앱 안 열고\n")
+                append(tr("앱 안 열고\n", "Without opening the app,\n"))
             }
             withStyle(SpanStyle(color = colors.accent)) {
-                append("알림창에서 바로 입력")
+                append(tr("알림창에서 바로 입력", "type right in the notification shade"))
             }
         }
         Text(
@@ -368,7 +373,7 @@ private fun OnboardingNotificationPage(
         Spacer(Modifier.height(12.dp))
 
         Text(
-            text = "머릿속에 떠오르면 알림창을 내려 한 줄 적으세요. 지워도 5분 뒤 자동 복원되니, 실수로 사라질 걱정 없어요.",
+            text = tr("머릿속에 떠오르면 알림창을 내려 한 줄 적으세요. 지워도 5분 뒤 자동 복원되니, 실수로 사라질 걱정 없어요.", "When something comes to mind, pull down the notification shade and type one line. Even if you dismiss it, it comes back after 5 minutes, so you won't lose it by accident."),
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
             color = colors.textSec,
         )
@@ -380,7 +385,7 @@ private fun OnboardingNotificationPage(
         Spacer(Modifier.height(16.dp))
 
         OnboardingPrimaryButton(
-            label = "알림 허용",
+            label = tr("알림 허용", "Allow notifications"),
             onClick = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -391,7 +396,7 @@ private fun OnboardingNotificationPage(
             },
         )
 
-        OnboardingGhostButton(label = "나중에", onClick = onSkip)
+        OnboardingGhostButton(label = tr("나중에", "Later"), onClick = onSkip)
 
         Spacer(Modifier.height(32.dp))
     }
@@ -407,7 +412,7 @@ private fun NotificationPreviewCard() {
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
-                text = "방금 전 · 알림창",
+                text = tr("방금 전 · 알림창", "Just now · Notification shade"),
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.textMuted,
             )
@@ -439,14 +444,14 @@ private fun NotificationPreviewCard() {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "지금",
+                    text = tr("지금", "now"),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.textMuted,
                 )
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "톡 던지세요 — 입력하면 자동 정리",
+                text = tr("톡 던지세요 — 입력하면 자동 정리", "Toss it in. We sort it out automatically"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.text,
             )
@@ -462,7 +467,7 @@ private fun NotificationPreviewCard() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "탭하면 입력창이 열려요",
+                        text = tr("탭하면 입력창이 열려요", "Tap to open the input box"),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textMuted,
                     )

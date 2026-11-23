@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.util.RelativeDateFormatter
 import com.dd.took.util.TaskTimeLabels
+import com.dd.took.util.tr
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -97,7 +98,7 @@ fun DateTimePickerSheet(
             when (step) {
                 1 -> {
                     Text(
-                        text = "날짜 선택",
+                        text = tr("날짜 선택", "Pick date"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 8.dp),
@@ -123,7 +124,7 @@ fun DateTimePickerSheet(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = datePickerState.selectedDateMillis != null,
                     ) {
-                        Text(if (mode == DateTimePickerMode.DATE_ONLY) "이 날짜로 변경" else "다음: 시간 선택")
+                        Text(if (mode == DateTimePickerMode.DATE_ONLY) tr("이 날짜로 변경", "Change to this date") else tr("다음: 시간 선택", "Next: pick time"))
                     }
                 }
 
@@ -143,13 +144,13 @@ fun DateTimePickerSheet(
                     ) {
                         if (mode == DateTimePickerMode.TIME_ONLY) {
                             Text(
-                                text = "시간 선택",
+                                text = tr("시간 선택", "Pick time"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )
                         } else {
                             TextButton(onClick = { step = 1 }) {
-                                Text("← 날짜 변경")
+                                Text(tr("← 날짜 변경", "← Change date"))
                             }
                         }
                         // 시간만 고를 때는 여러 날짜에 함께 적용될 수 있어 날짜를 보여주지 않는다
@@ -185,14 +186,13 @@ fun DateTimePickerSheet(
                             val selectedMillis = datePickerState.selectedDateMillis
                             if (selectedMillis != null && mode == DateTimePickerMode.TIME_ONLY) {
                                 val label = TaskTimeLabels.clockLabel(combineDateAndTime(selectedMillis, selectedHour, selectedMinute))
-                                append(label)
                                 // "오후 9시로" / "오후 9시 30분으로"
-                                append(if (label.endsWith("분")) "으로 변경" else "로 변경")
+                                append(tr(label + (if (label.endsWith("분")) "으로 변경" else "로 변경"), "Change to $label"))
                             } else if (selectedMillis != null) {
-                                append(RelativeDateFormatter.format(combineDateAndTime(selectedMillis, selectedHour, selectedMinute)))
-                                append("에 배치")
+                                val whenText = RelativeDateFormatter.format(combineDateAndTime(selectedMillis, selectedHour, selectedMinute))
+                                append(tr(whenText + "에 배치", "Schedule for $whenText"))
                             } else {
-                                append("확인")
+                                append(tr("확인", "OK"))
                             }
                         }
                         Text(confirmText)

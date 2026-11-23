@@ -105,6 +105,14 @@ android {
     }
 
 
+    testOptions {
+        // 문구 테스트는 한국어 기준으로 쓰여 있다. 영어 문구 테스트는 테스트 안에서 언어를 바꾼다.
+        unitTests.all {
+            it.systemProperty("user.language", "ko")
+            it.systemProperty("user.country", "KR")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

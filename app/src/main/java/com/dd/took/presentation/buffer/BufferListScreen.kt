@@ -33,6 +33,7 @@ import com.dd.took.presentation.buffer.components.BufferTaskCard
 import com.dd.took.presentation.buffer.components.DateTimePickerSheet
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
+import com.dd.took.util.tr
 
 @Composable
 fun BufferListScreen(
@@ -46,8 +47,8 @@ fun BufferListScreen(
     LaunchedEffect(Unit) {
         viewModel.deletedTask.collect { deletedTask ->
             val result = snackbarHostState.showSnackbar(
-                message = "삭제됨",
-                actionLabel = "실행 취소",
+                message = tr("삭제됨", "Deleted"),
+                actionLabel = tr("실행 취소", "Undo"),
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -105,12 +106,12 @@ private fun EmptyBufferView(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "나중에 처리할 게 없어요",
+            text = tr("나중에 처리할 게 없어요", "Nothing saved for later"),
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "잘 정리했어요",
+            text = tr("잘 정리했어요", "All tidied up"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

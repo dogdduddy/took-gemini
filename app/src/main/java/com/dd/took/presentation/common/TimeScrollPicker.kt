@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dd.took.util.tr
 
 @Composable
 fun TimeScrollPicker(
@@ -25,7 +26,7 @@ fun TimeScrollPicker(
     modifier: Modifier = Modifier,
     minuteInterval: Int = 5,
 ) {
-    val amPmItems = listOf("오전", "오후")
+    val amPmItems = listOf(tr("오전", "AM"), tr("오후", "PM"))
     var amPmIndex by remember {
         mutableIntStateOf(if (initialHour < 12) 0 else 1)
     }

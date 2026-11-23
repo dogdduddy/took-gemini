@@ -63,6 +63,7 @@ import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
 import com.dd.took.util.TaskTimeLabels
 import com.dd.took.util.toDisplayTime
+import com.dd.took.util.tr
 
 /**
  * 예약된 모든 일정을 날짜별로 보여준다.
@@ -99,12 +100,12 @@ fun ScheduleScreen(
                 IconButton(onClick = onNavigateUp) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "뒤로가기",
+                        contentDescription = tr("뒤로가기", "Back"),
                         tint = colors.text,
                     )
                 }
                 Text(
-                    text = "전체 일정",
+                    text = tr("전체 일정", "All tasks"),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.text,
                     modifier = Modifier.weight(1f),
@@ -171,27 +172,27 @@ fun ScheduleScreen(
         val task = uiState.findTask(pending.taskId)
         AlertDialog(
             onDismissRequest = viewModel::cancelDelete,
-            title = { Text(if (pending.wholeRecurrence) "반복 일정을 모두 삭제할까요?" else "일정을 삭제할까요?") },
+            title = { Text(if (pending.wholeRecurrence) tr("반복 일정을 모두 삭제할까요?", "Delete all repeats of this task?") else tr("일정을 삭제할까요?", "Delete this task?")) },
             text = {
                 Text(
                     buildString {
                         task?.let { append("'${it.parsedTitle}'") }
                         if (pending.wholeRecurrence) {
-                            append("\n이후 반복되는 일정도 모두 사라져요.")
+                            append(tr("\n이후 반복되는 일정도 모두 사라져요.", "\nAll future repeats will be removed too."))
                         } else if (task?.calendarEventId != null) {
-                            append("\n연동된 구글 캘린더 일정도 함께 삭제돼요.")
+                            append(tr("\n연동된 구글 캘린더 일정도 함께 삭제돼요.", "\nThe linked Google Calendar event will be deleted too."))
                         }
                     }
                 )
             },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmDelete) {
-                    Text("삭제", color = colors.danger)
+                    Text(tr("삭제", "Delete"), color = colors.danger)
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::cancelDelete) {
-                    Text("취소")
+                    Text(tr("취소", "Cancel"))
                 }
             },
         )
@@ -216,7 +217,11 @@ private fun SectionHeader(section: ScheduleSection) {
         )
         Spacer(Modifier.width(6.dp))
         Text(
-            text = if (section.isPast) "완료하지 않은 ${section.taskCount}개" else "${section.taskCount}개",
+            text = if (section.isPast) {
+                tr("완료하지 않은 ${section.taskCount}개", "${section.taskCount} not done")
+            } else {
+                tr("${section.taskCount}개", "${section.taskCount} ${if (section.taskCount == 1) "task" else "tasks"}")
+            },
             style = MaterialTheme.typography.labelMedium,
             color = colors.textMuted,
         )
@@ -298,7 +303,7 @@ private fun ScheduleTaskRow(
         if (task.recurrenceRule != null) {
             Icon(
                 Icons.Default.Repeat,
-                contentDescription = "반복",
+                contentDescription = tr("반복", "Repeats"),
                 tint = colors.accent,
                 modifier = Modifier.size(14.dp),
             )
@@ -320,7 +325,7 @@ private fun ScheduleTaskRow(
         IconButton(onClick = onReschedule, modifier = Modifier.size(40.dp)) {
             Icon(
                 Icons.Default.Schedule,
-                contentDescription = "시간 변경",
+                contentDescription = tr("시간 변경", "Change time"),
                 modifier = Modifier.size(18.dp),
                 tint = colors.accent,
             )
@@ -363,7 +368,7 @@ private fun ScheduleActionSheet(
                 val alarmAt = task.alarmAt()
                 Text(
                     text = if (task.leadOffsetMinutes != null && alarmAt != null) {
-                        "일정 $scheduleText · 알림 ${alarmAt.toDisplayTime()}"
+                        tr("일정 $scheduleText · 알림 ${alarmAt.toDisplayTime()}", "Task $scheduleText · Reminder ${alarmAt.toDisplayTime()}")
                     } else {
                         scheduleText
                     },
@@ -382,13 +387,13 @@ private fun ScheduleActionSheet(
                     onClick = onReschedule,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("시간 변경")
+                    Text(tr("시간 변경", "Change time"))
                 }
                 FilledTonalButton(
                     onClick = onComplete,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text("완료")
+                    Text(tr("완료", "Done"))
                 }
             }
 
@@ -396,14 +401,14 @@ private fun ScheduleActionSheet(
 
             if (task.recurrenceRule != null) {
                 TextButton(onClick = onStopRecurrence, modifier = Modifier.fillMaxWidth()) {
-                    Text(text = "이번만 하고 반복 중단", color = MaterialTheme.colorScheme.error)
+                    Text(text = tr("이번만 하고 반복 중단", "Do this one, then stop repeating"), color = MaterialTheme.colorScheme.error)
                 }
                 TextButton(onClick = onDeleteRecurrenceGroup, modifier = Modifier.fillMaxWidth()) {
-                    Text(text = "반복 일정 전체 삭제", color = MaterialTheme.colorScheme.error)
+                    Text(text = tr("반복 일정 전체 삭제", "Delete all repeats"), color = MaterialTheme.colorScheme.error)
                 }
             } else {
                 TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
-                    Text(text = "일정 삭제", color = MaterialTheme.colorScheme.error)
+                    Text(text = tr("일정 삭제", "Delete task"), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -424,13 +429,13 @@ private fun EmptyScheduleView(modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "예정된 일정이 없어요",
+            text = tr("예정된 일정이 없어요", "No upcoming tasks"),
             style = MaterialTheme.typography.titleMedium,
             color = colors.text,
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "시간이 정해진 일정을 입력하면\n날짜별로 여기에 모여요",
+            text = tr("시간이 정해진 일정을 입력하면\n날짜별로 여기에 모여요", "Add tasks with a time and\nthey show up here by date"),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textMuted,
             textAlign = TextAlign.Center,

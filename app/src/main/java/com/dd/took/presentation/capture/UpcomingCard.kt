@@ -35,6 +35,7 @@ import com.dd.took.domain.model.alarmAt
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.util.TaskTimeLabels
 import com.dd.took.util.toDisplayTime
+import com.dd.took.util.tr
 import java.util.Calendar
 import java.util.Date
 
@@ -66,7 +67,7 @@ fun UpcomingCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "다가오는 일정",
+                text = tr("다가오는 일정", "Upcoming"),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.text,
                 modifier = Modifier.weight(1f),
@@ -88,7 +89,7 @@ fun UpcomingCard(
             }
             Icon(
                 imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isExpanded) "접기" else "펼치기",
+                contentDescription = if (isExpanded) tr("접기", "Collapse") else tr("펼치기", "Expand"),
                 tint = colors.textMuted,
             )
         }
@@ -127,7 +128,11 @@ fun UpcomingCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (beyondCount > 0) "전체 일정 보기 · 7일 이후 ${beyondCount}개" else "전체 일정 보기",
+                        text = if (beyondCount > 0) {
+                            tr("전체 일정 보기 · 7일 이후 ${beyondCount}개", "See all tasks · $beyondCount more after 7 days")
+                        } else {
+                            tr("전체 일정 보기", "See all tasks")
+                        },
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.accentDark,
                         modifier = Modifier.weight(1f),
@@ -192,7 +197,7 @@ internal fun AlarmTimeBadge(alarmAt: Long, modifier: Modifier = Modifier) {
     ) {
         Icon(
             Icons.Default.NotificationsNone,
-            contentDescription = "알림",
+            contentDescription = tr("알림", "Reminder"),
             tint = colors.textMuted,
             modifier = Modifier.size(13.dp),
         )
@@ -214,7 +219,9 @@ private fun groupTasksByDate(tasks: List<Task>): Map<String, List<Task>> {
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
     }
-    val dayOfWeekNames = arrayOf("일", "월", "화", "수", "목", "금", "토")
+    val dayOfWeekNames = arrayOf(
+        tr("일", "Sun"), tr("월", "Mon"), tr("화", "Tue"), tr("수", "Wed"), tr("목", "Thu"), tr("금", "Fri"), tr("토", "Sat"),
+    )
 
     return tasks.groupBy { task ->
         val taskDay = Calendar.getInstance().apply {
@@ -227,14 +234,14 @@ private fun groupTasksByDate(tasks: List<Task>): Map<String, List<Task>> {
         val diffDays = ((taskDay.timeInMillis - today.timeInMillis) / (24 * 60 * 60 * 1000L)).toInt()
         val taskCal = Calendar.getInstance().apply { timeInMillis = task.scheduledAt ?: 0L }
         when (diffDays) {
-            0 -> "오늘"
-            1 -> "내일"
-            2 -> "모레"
+            0 -> tr("오늘", "Today")
+            1 -> tr("내일", "Tomorrow")
+            2 -> tr("모레", "In 2 days")
             else -> {
                 val month = taskCal.get(Calendar.MONTH) + 1
                 val day = taskCal.get(Calendar.DAY_OF_MONTH)
                 val dow = dayOfWeekNames[taskCal.get(Calendar.DAY_OF_WEEK) - 1]
-                "${month}월 ${day}일 (${dow})"
+                tr("${month}월 ${day}일 (${dow})", "$dow, $month/$day")
             }
         }
     }

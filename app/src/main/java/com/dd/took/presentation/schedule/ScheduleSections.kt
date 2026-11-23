@@ -1,6 +1,8 @@
 package com.dd.took.presentation.schedule
 
 import com.dd.took.domain.model.Task
+import com.dd.took.util.AppLanguage
+import com.dd.took.util.tr
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -53,7 +55,7 @@ fun buildScheduleSections(
     if (pastDays.isNotEmpty()) {
         sections += ScheduleSection(
             key = "past",
-            title = "지난 일정",
+            title = tr("지난 일정", "Past tasks"),
             isPast = true,
             days = pastDays.map { (date, dayTasks) -> scheduleDay(date, dayTasks, today) },
         )
@@ -61,7 +63,14 @@ fun buildScheduleSections(
     upcomingDays.groupBy { YearMonth.from(it.key) }.forEach { (month, days) ->
         sections += ScheduleSection(
             key = "month-$month",
-            title = if (month.year == today.year) "${month.monthValue}월" else "${month.year}년 ${month.monthValue}월",
+            title = if (month.year == today.year) {
+                tr("${month.monthValue}월", month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH))
+            } else {
+                tr(
+                    "${month.year}년 ${month.monthValue}월",
+                    "${month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${month.year}",
+                )
+            },
             isPast = false,
             days = days.map { (date, dayTasks) -> scheduleDay(date, dayTasks, today) },
         )
@@ -71,17 +80,21 @@ fun buildScheduleSections(
 
 private fun scheduleDay(date: LocalDate, tasks: List<Task>, today: LocalDate): ScheduleDay {
     val dayDiff = ChronoUnit.DAYS.between(today, date)
-    val dayOfWeek = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.KOREAN)
+    val dayOfWeek = date.dayOfWeek.getDisplayName(TextStyle.SHORT, if (AppLanguage.isKorean) Locale.KOREAN else Locale.ENGLISH)
+    val monthName = date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
     val dateText = if (date.year == today.year) {
-        "${date.monthValue}월 ${date.dayOfMonth}일 ($dayOfWeek)"
+        tr("${date.monthValue}월 ${date.dayOfMonth}일 ($dayOfWeek)", "$dayOfWeek, $monthName ${date.dayOfMonth}")
     } else {
-        "${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일 ($dayOfWeek)"
+        tr(
+            "${date.year}년 ${date.monthValue}월 ${date.dayOfMonth}일 ($dayOfWeek)",
+            "$dayOfWeek, $monthName ${date.dayOfMonth}, ${date.year}",
+        )
     }
     val (label, caption) = when {
         dayDiff < 0 -> dateText to null
-        dayDiff == 0L -> "오늘" to dateText
-        dayDiff == 1L -> "내일" to dateText
-        dayDiff == 2L -> "모레" to dateText
+        dayDiff == 0L -> tr("오늘", "Today") to dateText
+        dayDiff == 1L -> tr("내일", "Tomorrow") to dateText
+        dayDiff == 2L -> tr("모레", "In 2 days") to dateText
         else -> dateText to "D-$dayDiff"
     }
     return ScheduleDay(key = "day-$date", label = label, caption = caption, tasks = tasks)

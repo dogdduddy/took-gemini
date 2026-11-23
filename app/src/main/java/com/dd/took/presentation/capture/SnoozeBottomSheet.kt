@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dd.took.domain.model.Task
 import com.dd.took.util.TaskTimeLabels
+import com.dd.took.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +63,7 @@ fun SnoozeBottomSheet(
             if (task.snoozeCount > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "미루기 ${task.snoozeCount}회",
+                    text = tr("미루기 ${task.snoozeCount}회", "Snoozed ${task.snoozeCount} ${if (task.snoozeCount == 1) "time" else "times"}"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -74,7 +75,7 @@ fun SnoozeBottomSheet(
                 task.snoozeCount >= 5 -> {
                     // 버퍼로 이동 / 유지
                     Text(
-                        text = "몇 번이나 미뤘어요. 나중에 처리할까요?",
+                        text = tr("몇 번이나 미뤘어요. 나중에 처리할까요?", "You have snoozed this a few times. Deal with it later?"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -87,20 +88,20 @@ fun SnoozeBottomSheet(
                             onClick = { onSnooze(-1) }, // -1 = 버퍼로 이동 신호
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("나중에로 옮기기")
+                            Text(tr("나중에로 옮기기", "Move to Later"))
                         }
                         FilledTonalButton(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("유지")
+                            Text(tr("유지", "Keep"))
                         }
                     }
                 }
                 task.snoozeCount >= 3 -> {
                     // 시간 재설정 / 완료
                     Text(
-                        text = "시간을 다시 정할까요?",
+                        text = tr("시간을 다시 정할까요?", "Pick a new time?"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -113,13 +114,13 @@ fun SnoozeBottomSheet(
                             onClick = { onSnooze(-2) }, // -2 = 시간 재설정 신호
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("시간 재설정")
+                            Text(tr("시간 재설정", "Change time"))
                         }
                         FilledTonalButton(
                             onClick = onComplete,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("완료")
+                            Text(tr("완료", "Done"))
                         }
                     }
                 }
@@ -133,19 +134,19 @@ fun SnoozeBottomSheet(
                             onClick = { onSnooze(30) },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("30분 뒤")
+                            Text(tr("30분 뒤", "In 30 min"))
                         }
                         OutlinedButton(
                             onClick = { onSnooze(60) },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("1시간 뒤")
+                            Text(tr("1시간 뒤", "In 1 hour"))
                         }
                         FilledTonalButton(
                             onClick = onComplete,
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("완료")
+                            Text(tr("완료", "Done"))
                         }
                     }
                 }
@@ -162,7 +163,7 @@ fun SnoozeBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "이번만 하고 반복 중단",
+                        text = tr("이번만 하고 반복 중단", "Do this one, then stop repeating"),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -174,7 +175,7 @@ fun SnoozeBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "반복 일정 전체 삭제",
+                        text = tr("반복 일정 전체 삭제", "Delete all repeats"),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }

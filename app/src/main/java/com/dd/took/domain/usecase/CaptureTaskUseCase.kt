@@ -19,6 +19,7 @@ import com.dd.took.domain.repository.PlusSubscriptionRepository
 import com.dd.took.domain.repository.PremiumEntitlementRepository
 import com.dd.took.domain.repository.TaskRepository
 import com.dd.took.util.RecurrenceLabels
+import com.dd.took.util.tr
 import com.dd.tookparser.CalendarContextResolver
 import com.dd.tookparser.LifeSegment
 import com.dd.tookparser.LifeSegmentResolver
@@ -298,7 +299,7 @@ class CaptureTaskUseCase @Inject constructor(
                             id = id,
                             title = pr.title,
                             scheduledAt = pr.scheduledAt,
-                            hintMessage = "반복 일정은 프리미엄 기능이에요. 이번만 단발성으로 등록했어요.",
+                            hintMessage = tr("반복 일정은 프리미엄 기능이에요. 이번만 단발성으로 등록했어요.", "Repeating tasks are a premium feature. Added as a one-time task this time."),
                             durationMinutes = pr.durationMinutes,
                             suggestedLeadOffsetMinutes = leadSuggestion,
                         )

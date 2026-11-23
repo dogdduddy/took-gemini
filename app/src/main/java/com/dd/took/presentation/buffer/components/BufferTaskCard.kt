@@ -29,6 +29,7 @@ import com.dd.took.domain.model.TaskStatus
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.toDisplayDateTime
+import com.dd.took.util.tr
 
 @Composable
 fun BufferTaskCard(
@@ -58,7 +59,7 @@ fun BufferTaskCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${task.createdAt.toDisplayDateTime()} 캡처",
+                text = tr("${task.createdAt.toDisplayDateTime()} 캡처", "Captured ${task.createdAt.toDisplayDateTime()}"),
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.textMuted,
             )
@@ -69,7 +70,7 @@ fun BufferTaskCard(
             ) {
                 AssistChip(
                     onClick = onSchedule,
-                    label = { Text("시간 선택") },
+                    label = { Text(tr("시간 선택", "Pick time")) },
                     leadingIcon = {
                         Icon(
                             Icons.Default.AccessTime,
@@ -85,7 +86,7 @@ fun BufferTaskCard(
                 )
                 AssistChip(
                     onClick = onTomorrow,
-                    label = { Text("내일 10시") },
+                    label = { Text(tr("내일 10시", "Tomorrow 10am")) },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = colors.accentLight,
                         labelColor = colors.accentDark,
@@ -94,7 +95,7 @@ fun BufferTaskCard(
                 )
                 AssistChip(
                     onClick = onWeekend,
-                    label = { Text("주말") },
+                    label = { Text(tr("주말", "Weekend")) },
                     colors = AssistChipDefaults.assistChipColors(
                         containerColor = colors.accentLight,
                         labelColor = colors.accentDark,
@@ -105,7 +106,7 @@ fun BufferTaskCard(
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.DeleteOutline,
-                        contentDescription = "삭제",
+                        contentDescription = tr("삭제", "Delete"),
                         tint = colors.danger,
                     )
                 }

@@ -49,6 +49,7 @@ import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.CapturePreviewLabels
 import com.dd.took.util.RecurrenceLabels
+import com.dd.took.util.tr
 import com.dd.tookparser.RecurrenceRule
 import com.dd.tookparser.RecurrenceType
 import kotlinx.datetime.DayOfWeek
@@ -101,7 +102,7 @@ fun CapturePreviewCard(
                     IconButton(onClick = onDiscard, modifier = Modifier.size(32.dp)) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "수정 취소",
+                            contentDescription = tr("수정 취소", "Discard edits"),
                             tint = colors.textMuted,
                             modifier = Modifier.size(18.dp),
                         )
@@ -126,11 +127,11 @@ fun CapturePreviewCard(
                     )
                     // 반복이면 시간 옆에 반복 규칙 (날짜 칩이 많아도 가려지지 않게)
                     RecurrenceLabels.describeAll(draft.recurrenceRules)?.let { recurrence ->
-                        RecurrenceLabel(text = "$recurrence 반복")
+                        RecurrenceLabel(text = tr("$recurrence 반복", recurrence))
                     }
                     if (draft.hasPastOccurrence(now)) {
                         Text(
-                            text = "지난 시간이라 완료로 기록돼요",
+                            text = tr("지난 시간이라 완료로 기록돼요", "Past time, so it is saved as done"),
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.accentDark,
                             maxLines = 1,
@@ -169,9 +170,9 @@ fun CapturePreviewCard(
 
 /** AI가 만든 미리보기이거나 AI가 해석 중일 때만 표시한다. 사용자가 시간을 고친 뒤에도 출처는 남긴다 */
 internal fun aiSourceLabel(source: ParserType, isAiInterpreting: Boolean): String? = when {
-    isAiInterpreting -> "AI가 다시 읽는 중…"
-    source == ParserType.AI_ON_DEVICE -> "Gemini Nano · 기기 안에서 해석"
-    source == ParserType.AI_CLOUD -> "Gemini · 클라우드에서 해석"
+    isAiInterpreting -> tr("AI가 다시 읽는 중…", "AI is reading it again…")
+    source == ParserType.AI_ON_DEVICE -> tr("Gemini Nano · 기기 안에서 해석", "Gemini Nano · interpreted on device")
+    source == ParserType.AI_CLOUD -> tr("Gemini · 클라우드에서 해석", "Gemini · interpreted in the cloud")
     else -> null
 }
 
@@ -246,13 +247,13 @@ private fun NoTimeRow(onAddTimeClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "날짜 없음 · 나중에로 저장",
+            text = tr("날짜 없음 · 나중에로 저장", "No date · saves to Later"),
             style = MaterialTheme.typography.labelMedium,
             color = colors.textMuted,
             maxLines = 1,
         )
         PreviewChip(
-            label = "시간 추가",
+            label = tr("시간 추가", "Add time"),
             icon = Icons.Default.Add,
             onClick = onAddTimeClick,
         )
@@ -294,7 +295,7 @@ private fun TitleField(
                     Box(modifier = Modifier.weight(1f)) {
                         if (title.isEmpty()) {
                             Text(
-                                text = "제목",
+                                text = tr("제목", "Title"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textMuted,
                             )

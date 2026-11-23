@@ -17,6 +17,7 @@ import com.google.api.services.calendar.CalendarScopes
 import com.google.api.services.calendar.model.Event
 import com.google.api.services.calendar.model.EventDateTime
 import com.dd.took.BuildConfig
+import com.dd.took.util.tr
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,19 +74,19 @@ class CalendarApiClient @Inject constructor(
         } catch (e: ApiException) {
             return CalendarConnectionResult(
                 connected = false,
-                errorMessage = "캘린더 연결에 실패했어요. (${e.statusCode})",
+                errorMessage = tr("캘린더 연결에 실패했어요. (${e.statusCode})", "Couldn't connect the calendar. (${e.statusCode})"),
             )
         } catch (e: RuntimeException) {
             return CalendarConnectionResult(
                 connected = false,
-                errorMessage = "캘린더 연결 결과를 확인하지 못했어요.",
+                errorMessage = tr("캘린더 연결 결과를 확인하지 못했어요.", "Couldn't confirm the calendar connection result."),
             )
         }
 
         if (account == null) {
             return CalendarConnectionResult(
                 connected = false,
-                errorMessage = "선택된 Google 계정을 확인하지 못했어요.",
+                errorMessage = tr("선택된 Google 계정을 확인하지 못했어요.", "Couldn't confirm the selected Google account."),
             )
         }
 
@@ -94,7 +95,7 @@ class CalendarApiClient @Inject constructor(
             return CalendarConnectionResult(
                 connected = false,
                 accountName = account.email,
-                errorMessage = "Google 캘린더 권한이 승인되지 않았어요.",
+                errorMessage = tr("Google 캘린더 권한이 승인되지 않았어요.", "Google Calendar permission was not granted."),
             )
         }
 

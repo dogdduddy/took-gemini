@@ -88,6 +88,7 @@ import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.RelativeDateFormatter
 import com.dd.took.util.TaskTimeLabels
 import com.dd.took.util.toDisplayTime
+import com.dd.took.util.tr
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,7 +131,7 @@ fun CaptureScreen(
     LaunchedEffect(Unit) {
         viewModel.consentAcceptedEvent.collect {
             snackbarHostState.showSnackbar(
-                message = "고마워요! 설정에서 언제든 끌 수 있어요",
+                message = tr("고마워요! 설정에서 언제든 끌 수 있어요", "Thank you! You can turn this off in Settings anytime"),
                 duration = SnackbarDuration.Short,
             )
         }
@@ -211,11 +212,11 @@ fun CaptureScreen(
 
         val hintItems = remember {
             listOf(
-                HintItemData("예시 보기", isActionFlag = true),
-                HintItemData("\"매주 월, 수, 금 헬스\"", isActionFlag = false),
-                HintItemData("\"출근하면 보고서 작성\"", isActionFlag = false),
-                HintItemData("\"내일 4시 미팅\"", isActionFlag = false),
-                HintItemData("\"퇴근하고 마트\"", isActionFlag = false)
+                HintItemData(tr("예시 보기", "See examples"), isActionFlag = true),
+                HintItemData(tr("\"매주 월, 수, 금 헬스\"", "\"gym every Mon, Wed, Fri\""), isActionFlag = false),
+                HintItemData(tr("\"출근하면 보고서 작성\"", "\"write the report when I get to work\""), isActionFlag = false),
+                HintItemData(tr("\"내일 4시 미팅\"", "\"meeting tomorrow 4pm\""), isActionFlag = false),
+                HintItemData(tr("\"퇴근하고 마트\"", "\"groceries after work\""), isActionFlag = false)
             )
         }
 
@@ -311,7 +312,7 @@ fun CaptureScreen(
                             ) {
                                 if (uiState.inputText.text.isBlank()) {
                                     Text(
-                                        text = "지금 생각나는 것을 툭 던지세요!",
+                                        text = tr("지금 생각나는 것을 툭 던지세요!", "Toss in whatever is on your mind!"),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = colors.textMuted,
                                     )
@@ -321,7 +322,7 @@ fun CaptureScreen(
                             if (uiState.isDraftLocked) {
                                 Icon(
                                     Icons.Default.Lock,
-                                    contentDescription = "원문 잠김",
+                                    contentDescription = tr("원문 잠김", "Original text locked"),
                                     tint = colors.textMuted,
                                     modifier = Modifier
                                         .padding(start = 6.dp)
@@ -344,7 +345,7 @@ fun CaptureScreen(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "저장",
+                        contentDescription = tr("저장", "Save"),
                         tint = colors.white,
                         modifier = Modifier.size(20.dp),
                     )
@@ -414,7 +415,7 @@ fun CaptureScreen(
     if (uiState.editingTask != null) {
         AlertDialog(
             onDismissRequest = viewModel::cancelEdit,
-            title = { Text("내용 수정") },
+            title = { Text(tr("내용 수정", "Edit text")) },
             text = {
                 OutlinedTextField(
                     value = uiState.editingText,
@@ -429,12 +430,12 @@ fun CaptureScreen(
                     onClick = viewModel::submitEdit,
                     enabled = uiState.editingText.isNotBlank(),
                 ) {
-                    Text("저장")
+                    Text(tr("저장", "Save"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::cancelEdit) {
-                    Text("취소")
+                    Text(tr("취소", "Cancel"))
                 }
             },
         )
@@ -485,26 +486,35 @@ private fun FeedbackBanner(
                 is CaptureFeedback.Scheduled ->
                     "✅ ${feedback.title} — ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}"
                 is CaptureFeedback.CompletedScheduled ->
-                    "✅ ${feedback.title} — ${RelativeDateFormatter.formatWithSuffix(feedback.scheduledAt, "완료 처리됨")}"
+                    "✅ ${feedback.title} — ${RelativeDateFormatter.formatWithSuffix(feedback.scheduledAt, tr("완료 처리됨", "marked done"))}"
                 is CaptureFeedback.Buffered ->
-                    "📋 ${feedback.title} — 나중에로 옮겼어요"
+                    tr("📋 ${feedback.title} — 나중에로 옮겼어요", "📋 ${feedback.title} · moved to Later")
                 is CaptureFeedback.ScheduledRecurring ->
-                    "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 일정 ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}"
+                    tr(
+                        "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · 첫 일정 ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}",
+                        "🔁 ${feedback.title} · ${feedback.recurrenceDescription} · first one ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}",
+                    )
                 is CaptureFeedback.ScheduledWithPremiumHint ->
                     "✅ ${feedback.title} — ${TaskTimeLabels.relativeRange(feedback.scheduledAt, feedback.durationMinutes)}\n${feedback.hintMessage}"
                 is CaptureFeedback.MultiScheduled ->
                     if (feedback.distinctItems.isNotEmpty()) {
                         // 한 문장에서 나뉜 서로 다른 일정들
-                        "✅ 일정 ${feedback.count}개 등록했어요\n" + feedback.distinctItems.joinToString(" · ") { (title, at) ->
+                        tr("✅ 일정 ${feedback.count}개 등록했어요\n", "✅ Added ${feedback.count} tasks\n") + feedback.distinctItems.joinToString(" · ") { (title, at) ->
                             "$title ${RelativeDateFormatter.format(at)}"
                         }
                     } else {
-                        "🔁 ${feedback.recurrenceDescription ?: "여러 요일"} 일정 ${feedback.count}개 등록했어요"
+                        tr(
+                            "🔁 ${feedback.recurrenceDescription ?: "여러 요일"} 일정 ${feedback.count}개 등록했어요",
+                            "🔁 Added ${feedback.count} tasks · ${feedback.recurrenceDescription ?: "several days"}",
+                        )
                     }
                 is CaptureFeedback.BufferedWithCalendarHint ->
-                    "📋 ${feedback.title} — 나중에로 옮겼어요\n${feedback.hint}"
+                    tr("📋 ${feedback.title} — 나중에로 옮겼어요\n${feedback.hint}", "📋 ${feedback.title} · moved to Later\n${feedback.hint}")
                 is CaptureFeedback.BufferedWithPremiumCalendarHint ->
-                    "📋 ${feedback.title} — 나중에로 옮겼어요\n프리미엄이면 캘린더에서 일정을 찾아 자동 등록해줘요"
+                    tr(
+                        "📋 ${feedback.title} — 나중에로 옮겼어요\n프리미엄이면 캘린더에서 일정을 찾아 자동 등록해줘요",
+                        "📋 ${feedback.title} · moved to Later\nWith Premium, Took finds it in your calendar and adds it automatically",
+                    )
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,
@@ -577,7 +587,7 @@ private fun LeadDeclineChip(
     val colors = LocalTookColors.current
     AssistChip(
         onClick = onClick,
-        label = { Text("아니요") },
+        label = { Text(tr("아니요", "No")) },
         colors = AssistChipDefaults.assistChipColors(
             containerColor = colors.bgCard,
             labelColor = colors.accentDark,
@@ -597,19 +607,22 @@ private fun RecentTaskItem(
 ) {
     val colors = LocalTookColors.current
     val timeLabel = when (task.status) {
-        TaskStatus.COMPLETED -> task.scheduledAt?.let { "오늘 ${it.toDisplayTime()} 완료 처리됨" }
-            ?: "완료됨"
+        TaskStatus.COMPLETED -> task.scheduledAt?.let { tr("오늘 ${it.toDisplayTime()} 완료 처리됨", "Marked done today ${it.toDisplayTime()}") }
+            ?: tr("완료됨", "Done")
         else -> task.scheduledAt?.let {
             // 알림 오프셋이 있으면 "오늘 일정 14:00 · 알림 13:00", 소요 시간이 있으면 "14:00–15:00"
             if (task.leadOffsetMinutes != null) {
-                "오늘 ${TaskTimeLabels.scheduleAndAlarm(task)}"
+                tr("오늘 ${TaskTimeLabels.scheduleAndAlarm(task)}", "Today ${TaskTimeLabels.scheduleAndAlarm(task)}")
             } else {
-                "오늘 ${TaskTimeLabels.timeRange(it, task.durationMinutes)} 등록됨"
+                tr(
+                    "오늘 ${TaskTimeLabels.timeRange(it, task.durationMinutes)} 등록됨",
+                    "Added for today ${TaskTimeLabels.timeRange(it, task.durationMinutes)}",
+                )
             }
-        } ?: "'나중에' 탭에 있음"
+        } ?: tr("'나중에' 탭에 있음", "In the Later tab")
     }
-    val snoozeLabel = if (task.snoozeUntil != null) " · 오늘 ${task.snoozeUntil.toDisplayTime()} 재알림 예정" else ""
-    val nagLabel = if (task.nagCount > 0) " · ${task.nagCount}회 미룸" else ""
+    val snoozeLabel = if (task.snoozeUntil != null) tr(" · 오늘 ${task.snoozeUntil.toDisplayTime()} 재알림 예정", " · reminder again today ${task.snoozeUntil.toDisplayTime()}") else ""
+    val nagLabel = if (task.nagCount > 0) tr(" · ${task.nagCount}회 미룸", " · snoozed ${task.nagCount} ${if (task.nagCount == 1) "time" else "times"}") else ""
     val subtitle = buildString {
         append(timeLabel)
         append(snoozeLabel)
@@ -689,7 +702,7 @@ private fun RecentTaskItem(
                         IconButton(onClick = onReschedule, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.Default.Schedule,
-                                contentDescription = "시간 설정",
+                                contentDescription = tr("시간 설정", "Set time"),
                                 modifier = Modifier.size(18.dp),
                                 tint = colors.accent,
                             )
@@ -699,7 +712,7 @@ private fun RecentTaskItem(
                         IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.Default.DeleteOutline,
-                                contentDescription = "삭제",
+                                contentDescription = tr("삭제", "Delete"),
                                 modifier = Modifier.size(18.dp),
                                 tint = colors.danger,
                             )
@@ -709,7 +722,7 @@ private fun RecentTaskItem(
                         IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.Default.Edit,
-                                contentDescription = "수정",
+                                contentDescription = tr("수정", "Edit"),
                                 modifier = Modifier.size(18.dp),
                                 tint = colors.textMuted,
                             )
@@ -737,12 +750,16 @@ private fun EmptyCaptureLog(
         Text(text = "\uD83D\uDCA1", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "머릿속에 떠오르는 것을\n아래에 입력해 보세요",
+            text = tr("머릿속에 떠오르는 것을\n아래에 입력해 보세요", "Type whatever comes to mind\nin the box below"),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textMuted,
         )
         Spacer(Modifier.height(10.dp))
-        listOf("\"7시 다이소 그릇\"", "\"퇴근하고 마트\"", "\"뚜띠 간식\"").forEach { hint ->
+        listOf(
+            tr("\"7시 다이소 그릇\"", "\"buy bowls at Daiso at 7\""),
+            tr("\"퇴근하고 마트\"", "\"groceries after work\""),
+            tr("\"뚜띠 간식\"", "\"treats for Tutti\""),
+        ).forEach { hint ->
             Surface(
                 color = colors.bgMuted,
                 shape = MaterialTheme.shapes.small,

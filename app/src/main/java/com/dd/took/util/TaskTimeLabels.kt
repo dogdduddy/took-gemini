@@ -16,6 +16,14 @@ object TaskTimeLabels {
         val abs = kotlin.math.abs(offsetMinutes)
         val hours = abs / 60
         val minutes = abs % 60
+        if (!AppLanguage.isKorean) {
+            // "1 hr before", "1 hr 30 min before", "10 min after"
+            val amountEn = listOfNotNull(
+                "$hours hr".takeIf { hours > 0 },
+                "$minutes min".takeIf { minutes > 0 },
+            ).joinToString(" ")
+            return if (offsetMinutes < 0) "$amountEn before" else "$amountEn after"
+        }
         val amount = buildString {
             if (hours > 0) append("${hours}시간")
             if (minutes > 0) {
@@ -37,19 +45,27 @@ object TaskTimeLabels {
             hour > 12 -> hour - 12
             else -> hour
         }
+        if (!AppLanguage.isKorean) {
+            // "1 PM", "9:30 AM"
+            val periodEn = if (hour < 12) "AM" else "PM"
+            return if (minute == 0) "$hour12 $periodEn" else "%d:%02d %s".format(hour12, minute, periodEn)
+        }
         return if (minute == 0) "$period ${hour12}시" else "$period ${hour12}시 ${minute}분"
     }
 
     /** 알림 시각 제안 칩 문구. "1시간 전(오후 1시)에 알릴까요?" */
     fun leadSuggestionLabel(scheduledAt: Long, offsetMinutes: Int): String {
         val alarmAt = scheduledAt + offsetMinutes * 60_000L
-        return "${offsetLabel(offsetMinutes)}(${clockLabel(alarmAt)})에 알릴까요?"
+        return tr(
+            "${offsetLabel(offsetMinutes)}(${clockLabel(alarmAt)})에 알릴까요?",
+            "Remind you ${offsetLabel(offsetMinutes)} (${clockLabel(alarmAt)})?",
+        )
     }
 
     /** 제안 적용 후 칩 문구. "오후 1시에 알려드릴게요" */
     fun leadConfirmedLabel(scheduledAt: Long, offsetMinutes: Int): String {
         val alarmAt = scheduledAt + offsetMinutes * 60_000L
-        return "${clockLabel(alarmAt)}에 알려드릴게요"
+        return tr("${clockLabel(alarmAt)}에 알려드릴게요", "I'll remind you at ${clockLabel(alarmAt)}")
     }
 
     /** 시각 범위. 소요 시간이 있으면 "14:00–15:00", 없으면 "14:00" */
@@ -81,6 +97,9 @@ object TaskTimeLabels {
         val schedule = timeRange(scheduledAt, task.durationMinutes)
         val alarmAt = task.alarmAt()
         if (task.leadOffsetMinutes == null || alarmAt == null) return schedule
-        return "일정 $schedule · 알림 ${alarmAt.toDisplayTime()}"
+        return tr(
+            "일정 $schedule · 알림 ${alarmAt.toDisplayTime()}",
+            "Task $schedule · Reminder ${alarmAt.toDisplayTime()}",
+        )
     }
 }

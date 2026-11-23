@@ -2,7 +2,9 @@ package com.dd.took.util
 
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** 입력 미리보기 칩 문구 */
 object CapturePreviewLabels {
@@ -20,6 +22,15 @@ object CapturePreviewLabels {
     ): String {
         val date = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        if (!AppLanguage.isKorean) {
+            // "Today (Wed)", "Tomorrow (Thu)", 그 밖에는 "Mon, Nov 9", 다른 해면 "Tue, Jan 5, 2027"
+            val dowEn = EN_DOW.format(date)
+            return when (ChronoUnit.DAYS.between(today, date)) {
+                0L -> "Today ($dowEn)"
+                1L -> "Tomorrow ($dowEn)"
+                else -> if (date.year == today.year) EN_DATE.format(date) else EN_DATE_WITH_YEAR.format(date)
+            }
+        }
         val dow = DAY_NAMES[date.dayOfWeek.value - 1]
         return when (ChronoUnit.DAYS.between(today, date)) {
             0L -> "오늘($dow)"
@@ -43,6 +54,18 @@ object CapturePreviewLabels {
         zone: ZoneId = ZoneId.systemDefault(),
     ): String {
         val start = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalTime()
+        if (!AppLanguage.isKorean) {
+            // "9:00 PM", "2:00–4:00 PM", "11:00 AM–1:00 PM"
+            val startClock = clock(start.hour, start.minute)
+            if (durationMinutes == null || durationMinutes <= 0) return "$startClock ${periodEn(start.hour)}"
+            val end = start.plusMinutes(durationMinutes.toLong())
+            val endLabel = "${clock(end.hour, end.minute)} ${periodEn(end.hour)}"
+            return if (periodEn(end.hour) == periodEn(start.hour)) {
+                "$startClock–$endLabel"
+            } else {
+                "$startClock ${periodEn(start.hour)}–$endLabel"
+            }
+        }
         val startLabel = "${period(start.hour)} ${clock(start.hour, start.minute)}"
         if (durationMinutes == null || durationMinutes <= 0) return startLabel
         val end = start.plusMinutes(durationMinutes.toLong())
@@ -55,6 +78,12 @@ object CapturePreviewLabels {
     }
 
     private fun period(hour: Int): String = if (hour < 12) "오전" else "오후"
+
+    private fun periodEn(hour: Int): String = if (hour < 12) "AM" else "PM"
+
+    private val EN_DOW = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+    private val EN_DATE = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+    private val EN_DATE_WITH_YEAR = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
 
     private fun clock(hour: Int, minute: Int): String {
         val hour12 = when {

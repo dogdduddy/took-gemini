@@ -76,6 +76,7 @@ import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.Links
+import com.dd.took.util.tr
 
 private val NAG_INTERVALS = listOf(1, 3, 5, 10, 15)
 
@@ -138,10 +139,10 @@ fun SettingsScreen(
     ) {
         Spacer(Modifier.height(8.dp))
 
-        SettingsSection("알림") {
+        SettingsSection(tr("알림", "Notifications")) {
             SettingsRow(
-                label = "알림 권한",
-                value = if (hasNotificationPermission) "허용됨" else "거부됨",
+                label = tr("알림 권한", "Notification permission"),
+                value = if (hasNotificationPermission) tr("허용됨", "Allowed") else tr("거부됨", "Denied"),
                 last = true,
                 onClick = if (!hasNotificationPermission) {
                     {
@@ -158,13 +159,13 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("빠른 일정 등록") {
+        SettingsSection(tr("빠른 일정 등록", "Quick capture")) {
             SettingsToggleRow(
-                label = "알림에서 바로 입력",
+                label = tr("알림에서 바로 입력", "Type in the notification"),
                 description = if (!hasNotificationPermission) {
-                    "알림 권한이 필요해요"
+                    tr("알림 권한이 필요해요", "Notification permission is required")
                 } else {
-                    "상단바에서 바로 일정을 입력할 수 있어요"
+                    tr("상단바에서 바로 일정을 입력할 수 있어요", "Add tasks right from the status bar")
                 },
                 checked = uiState.settings.quickCaptureEnabled,
                 last = true,
@@ -185,9 +186,9 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("'나중에' 알림") {
+        SettingsSection(tr("'나중에' 알림", "'Later' reminder")) {
             SettingsRow(
-                label = "알림 시각",
+                label = tr("알림 시각", "Reminder time"),
                 value = "%02d:%02d".format(
                     uiState.settings.nightReviewHour,
                     uiState.settings.nightReviewMinute,
@@ -197,18 +198,18 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("집요한 알림") {
+        SettingsSection(tr("집요한 알림", "Persistent reminders")) {
             SettingsRow(
-                label = "반복 간격",
-                value = "${uiState.settings.nagIntervalMinutes}분",
+                label = tr("반복 간격", "Repeat interval"),
+                value = tr("${uiState.settings.nagIntervalMinutes}분", "${uiState.settings.nagIntervalMinutes} min"),
                 last = true,
                 onClick = viewModel::showNagIntervalPicker,
             )
         }
 
-        SettingsSection("생활 패턴") {
+        SettingsSection(tr("생활 패턴", "Daily routine")) {
             SettingsRow(
-                label = "출근 시각",
+                label = tr("출근 시각", "Work start"),
                 value = "%02d:%02d".format(
                     uiState.lifeSchedule.workStartHour,
                     uiState.lifeSchedule.workStartMinute,
@@ -216,7 +217,7 @@ fun SettingsScreen(
                 onClick = viewModel::showWorkStartPicker,
             )
             SettingsRow(
-                label = "퇴근 시각",
+                label = tr("퇴근 시각", "Work end"),
                 value = "%02d:%02d".format(
                     uiState.lifeSchedule.workEndHour,
                     uiState.lifeSchedule.workEndMinute,
@@ -224,37 +225,37 @@ fun SettingsScreen(
                 onClick = viewModel::showWorkEndPicker,
             )
             SettingsRow(
-                label = "통근 시간",
-                value = uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { "${it}분" } ?: "미설정",
+                label = tr("통근 시간", "Commute"),
+                value = uiState.lifeSchedule.commuteMinutes.takeIf { it > 0 }?.let { tr("${it}분", "${it} min") } ?: tr("미설정", "Not set"),
                 onClick = viewModel::showCommuteInput,
             )
             SettingsRow(
-                label = "점심 시각",
+                label = tr("점심 시각", "Lunch"),
                 value = "%02d:%02d".format(uiState.lifeSchedule.lunchHour, uiState.lifeSchedule.lunchMinute),
                 onClick = viewModel::showLunchPicker,
             )
             SettingsRow(
-                label = "저녁 시각",
+                label = tr("저녁 시각", "Dinner"),
                 value = "%02d:%02d".format(uiState.lifeSchedule.dinnerHour, uiState.lifeSchedule.dinnerMinute),
                 onClick = viewModel::showDinnerPicker,
             )
             SettingsRow(
-                label = "기상 시각",
+                label = tr("기상 시각", "Wake-up"),
                 value = "%02d:%02d".format(uiState.lifeSchedule.wakeUpHour, uiState.lifeSchedule.wakeUpMinute),
                 onClick = viewModel::showWakeUpPicker,
             )
             SettingsRow(
-                label = "취침 시각",
+                label = tr("취침 시각", "Bedtime"),
                 value = "%02d:%02d".format(uiState.lifeSchedule.bedtimeHour, uiState.lifeSchedule.bedtimeMinute),
                 last = true,
                 onClick = viewModel::showBedtimePicker,
             )
         }
 
-        SettingsSection("캘린더") {
+        SettingsSection(tr("캘린더", "Calendar")) {
             SettingsRow(
-                label = "Google 캘린더 연동",
-                value = if (uiState.isCalendarConnected) "연결됨" else "연결 안 됨",
+                label = tr("Google 캘린더 연동", "Connect Google Calendar"),
+                value = if (uiState.isCalendarConnected) tr("연결됨", "Connected") else tr("연결 안 됨", "Not connected"),
                 last = true,
                 onClick = {
                     if (hasCalendarReadPermission) {
@@ -270,29 +271,40 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("AI 해석") {
+        SettingsSection(tr("AI 해석", "AI interpretation")) {
             SettingsRow(
-                label = "기기 안의 AI",
+                label = tr("기기 안의 AI", "On-device AI"),
                 value = onDeviceAiLabel(uiState.aiStatus),
             )
             SettingsToggleRow(
-                label = "클라우드 AI 사용",
-                description = "기기 안의 AI(Gemini Nano)를 쓸 수 없을 때 입력한 문장을 Google의 Gemini로 보내 해석합니다. " +
-                    "캘린더 일정과 생활 패턴은 보내지 않고 기기 안에서만 계산합니다. " +
-                    "끄면 기기 안의 AI와 기본 파서만 씁니다.",
+                label = tr("클라우드 AI 사용", "Use cloud AI"),
+                description = tr(
+                    "기기 안의 AI(Gemini Nano)를 쓸 수 없을 때 입력한 문장을 Google의 Gemini로 보내 해석합니다. " +
+                        "캘린더 일정과 생활 패턴은 보내지 않고 기기 안에서만 계산합니다. " +
+                        "끄면 기기 안의 AI와 기본 파서만 씁니다.",
+                    "When on-device AI (Gemini Nano) is unavailable, the sentence you type is sent to Google's Gemini for interpretation. " +
+                        "Your calendar and daily routine are never sent and are computed only on your device. " +
+                        "When off, only on-device AI and the basic parser are used.",
+                ),
                 checked = uiState.settings.cloudAiEnabled,
                 last = true,
                 onCheckedChange = viewModel::setCloudAiEnabled,
             )
         }
 
-        SettingsSection("사용 패턴 수집") {
+        SettingsSection(tr("사용 패턴 수집", "Usage data")) {
             SettingsToggleRow(
-                label = "익명 데이터 수집",
-                description = "입력하신 일정 문장을 익명으로 수집해서 파서 개선에 사용합니다. " +
-                    "전화번호, 이메일, 카드번호, 주민번호는 자동으로 가려지지만 " +
-                    "이름·장소 등 그 밖의 내용은 그대로 수집됩니다. " +
-                    "계정·기기 정보와 연결하지 않으며 3개월 뒤 삭제합니다.",
+                label = tr("익명 데이터 수집", "Anonymous data collection"),
+                description = tr(
+                    "입력하신 일정 문장을 익명으로 수집해서 파서 개선에 사용합니다. " +
+                        "전화번호, 이메일, 카드번호, 주민번호는 자동으로 가려지지만 " +
+                        "이름·장소 등 그 밖의 내용은 그대로 수집됩니다. " +
+                        "계정·기기 정보와 연결하지 않으며 3개월 뒤 삭제합니다.",
+                    "The task sentences you type are collected anonymously and used to improve the parser. " +
+                        "Phone numbers, emails, card numbers and resident registration numbers are masked automatically, " +
+                        "but anything else, such as names and places, is collected as is. " +
+                        "Nothing is linked to your account or device, and the data is deleted after 3 months.",
+                ),
                 checked = uiState.settings.anonymousLogCollectionEnabled,
                 last = true,
                 onCheckedChange = { enabled ->
@@ -301,19 +313,19 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection("지원") {
+        SettingsSection(tr("지원", "Support")) {
             SettingsRow(
-                label = "자주 묻는 질문",
+                label = tr("자주 묻는 질문", "FAQ"),
                 value = "",
                 onClick = onNavigateToHelp,
             )
             SettingsRow(
-                label = "개인정보 처리방침",
+                label = tr("개인정보 처리방침", "Privacy policy"),
                 value = "",
                 onClick = { openExternalLink(context, Links.PRIVACY_POLICY) },
             )
             SettingsRow(
-                label = "☕ 개발자에게 커피 한 잔",
+                label = tr("☕ 개발자에게 커피 한 잔", "☕ Buy the developer a coffee"),
                 value = "",
                 last = true,
                 onClick = {
@@ -341,15 +353,15 @@ fun SettingsScreen(
         )
         AlertDialog(
             onDismissRequest = viewModel::hideNightReviewPicker,
-            title = { Text("'나중에' 알림 시각'") },
+            title = { Text(tr("'나중에' 알림 시각'", "'Later' reminder time")) },
             text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.setNightReviewTime(timeState.hour, timeState.minute, context)
-                }) { Text("확인") }
+                }) { Text(tr("확인", "OK")) }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::hideNightReviewPicker) { Text("취소") }
+                TextButton(onClick = viewModel::hideNightReviewPicker) { Text(tr("취소", "Cancel")) }
             },
         )
     }
@@ -358,7 +370,7 @@ fun SettingsScreen(
     if (uiState.showNagIntervalPicker) {
         AlertDialog(
             onDismissRequest = viewModel::hideNagIntervalPicker,
-            title = { Text("반복 간격") },
+            title = { Text(tr("반복 간격", "Repeat interval")) },
             text = {
                 Column {
                     NAG_INTERVALS.forEach { min ->
@@ -373,13 +385,13 @@ fun SettingsScreen(
                                 selected = uiState.settings.nagIntervalMinutes == min,
                                 onClick = { viewModel.setNagInterval(min) },
                             )
-                            Text("${min}분")
+                            Text(tr("${min}분", "${min} min"))
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = viewModel::hideNagIntervalPicker) { Text("닫기") }
+                TextButton(onClick = viewModel::hideNagIntervalPicker) { Text(tr("닫기", "Close")) }
             },
         )
     }
@@ -387,7 +399,7 @@ fun SettingsScreen(
     // 출근 시각 선택
     if (uiState.showWorkStartPicker) {
         TimePickerBottomSheet(
-            title = "출근 시각",
+            title = tr("출근 시각", "Work start"),
             initialHour = uiState.lifeSchedule.workStartHour,
             initialMinute = uiState.lifeSchedule.workStartMinute,
             onDismiss = viewModel::hideWorkStartPicker,
@@ -398,7 +410,7 @@ fun SettingsScreen(
     // 퇴근 시각 선택
     if (uiState.showWorkEndPicker) {
         TimePickerBottomSheet(
-            title = "퇴근 시각",
+            title = tr("퇴근 시각", "Work end"),
             initialHour = uiState.lifeSchedule.workEndHour,
             initialMinute = uiState.lifeSchedule.workEndMinute,
             onDismiss = viewModel::hideWorkEndPicker,
@@ -418,7 +430,7 @@ fun SettingsScreen(
     // 점심 시간 선택
     if (uiState.showLunchPicker) {
         TimePickerBottomSheet(
-            title = "점심 시간",
+            title = tr("점심 시간", "Lunch time"),
             initialHour = uiState.lifeSchedule.lunchHour,
             initialMinute = uiState.lifeSchedule.lunchMinute,
             onDismiss = viewModel::hideLunchPicker,
@@ -429,7 +441,7 @@ fun SettingsScreen(
     // 저녁 식사 선택
     if (uiState.showDinnerPicker) {
         TimePickerBottomSheet(
-            title = "저녁 식사",
+            title = tr("저녁 식사", "Dinner time"),
             initialHour = uiState.lifeSchedule.dinnerHour,
             initialMinute = uiState.lifeSchedule.dinnerMinute,
             onDismiss = viewModel::hideDinnerPicker,
@@ -440,7 +452,7 @@ fun SettingsScreen(
     // 기상 시각 선택
     if (uiState.showWakeUpPicker) {
         TimePickerBottomSheet(
-            title = "기상 시각",
+            title = tr("기상 시각", "Wake-up"),
             initialHour = uiState.lifeSchedule.wakeUpHour,
             initialMinute = uiState.lifeSchedule.wakeUpMinute,
             onDismiss = viewModel::hideWakeUpPicker,
@@ -451,7 +463,7 @@ fun SettingsScreen(
     // 취침 시각 선택
     if (uiState.showBedtimePicker) {
         TimePickerBottomSheet(
-            title = "취침 시각",
+            title = tr("취침 시각", "Bedtime"),
             initialHour = uiState.lifeSchedule.bedtimeHour,
             initialMinute = uiState.lifeSchedule.bedtimeMinute,
             onDismiss = viewModel::hideBedtimePicker,
@@ -503,7 +515,7 @@ private fun TimePickerBottomSheet(
                 onClick = { onConfirm(selectedHour, selectedMinute) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("확인")
+                Text(tr("확인", "OK"))
             }
         }
     }
@@ -530,7 +542,7 @@ private fun CommuteMinutesBottomSheet(
                 .padding(bottom = 32.dp),
         ) {
             Text(
-                text = "통근 시간",
+                text = tr("통근 시간", "Commute"),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
@@ -543,7 +555,7 @@ private fun CommuteMinutesBottomSheet(
                 onClick = { onConfirm(minutes) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("확인")
+                Text(tr("확인", "OK"))
             }
         }
     }
@@ -562,7 +574,7 @@ private fun CommuteMinutesInput(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("통근 시간", modifier = Modifier.weight(1f))
+        Text(tr("통근 시간", "Commute"), modifier = Modifier.weight(1f))
         OutlinedTextField(
             value = text,
             onValueChange = { newValue ->
@@ -571,10 +583,10 @@ private fun CommuteMinutesInput(
                 onMinutesChange(filtered.toIntOrNull() ?: 0)
             },
             modifier = Modifier.width(96.dp),
-            placeholder = { Text("분") },
+            placeholder = { Text(tr("분", "min")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
-            suffix = { Text("분") },
+            suffix = { Text(tr("분", "min")) },
         )
     }
 }
@@ -650,7 +662,7 @@ private fun SettingsRow(
                 if (premium) {
                     Icon(
                         Icons.Default.Lock,
-                        contentDescription = "프리미엄",
+                        contentDescription = tr("프리미엄", "Premium"),
                         tint = colors.textMuted,
                         modifier = Modifier.size(14.dp),
                     )
@@ -761,19 +773,19 @@ private fun DonationBottomSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "개발자에게 커피 한 잔 ☕",
+                text = tr("개발자에게 커피 한 잔 ☕", "Buy the developer a coffee ☕"),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.text,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "후원은 순수한 응원이에요. 다만 개발자의 원동력이 됩니다!",
+                text = tr("후원은 순수한 응원이에요. 다만 개발자의 원동력이 됩니다!", "Donations are purely a show of support. They do keep the developer going!"),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textMuted,
             )
             Spacer(Modifier.height(8.dp))
             DonationOptionRow(
-                label = "토스로 보내기",
+                label = tr("토스로 보내기", "Send with Toss"),
                 onClick = {
                     onDonate(AnalyticsEvents.DonationMethod.TOSS)
                     openExternalLink(context, DonationLinks.TOSS)
@@ -781,7 +793,7 @@ private fun DonationBottomSheet(
                 },
             )
             DonationOptionRow(
-                label = "카카오페이로 보내기",
+                label = tr("카카오페이로 보내기", "Send with KakaoPay"),
                 onClick = {
                     onDonate(AnalyticsEvents.DonationMethod.KAKAO_PAY)
                     openExternalLink(context, DonationLinks.KAKAO_PAY)
@@ -843,8 +855,8 @@ private fun SettingsScreenPreview() {
 
 /** 설정에 보여 줄 온디바이스 모델 상태 */
 internal fun onDeviceAiLabel(status: AiStatus): String = when (status.onDeviceState) {
-    OnDeviceState.CHECKING -> "확인 중"
-    OnDeviceState.AVAILABLE -> status.onDeviceModel ?: "사용 중"
-    OnDeviceState.DOWNLOADING -> "모델 받는 중"
-    OnDeviceState.UNAVAILABLE -> "이 기기는 지원하지 않음"
+    OnDeviceState.CHECKING -> tr("확인 중", "Checking")
+    OnDeviceState.AVAILABLE -> status.onDeviceModel ?: tr("사용 중", "In use")
+    OnDeviceState.DOWNLOADING -> tr("모델 받는 중", "Downloading model")
+    OnDeviceState.UNAVAILABLE -> tr("이 기기는 지원하지 않음", "Not supported on this device")
 }

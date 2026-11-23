@@ -25,6 +25,7 @@ import androidx.glance.text.TextStyle
 import com.dd.took.data.local.TookDatabase
 import com.dd.took.presentation.MainActivity
 import com.dd.took.presentation.common.theme.LocalTookColors
+import com.dd.took.util.tr
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -74,7 +75,7 @@ private fun WidgetContent(bufferCount: Int, context: Context) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (bufferCount > 0) "${bufferCount}개" else "+",
+                text = if (bufferCount > 0) tr("${bufferCount}개", "${bufferCount}") else "+",
                 style = TextStyle(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
@@ -83,7 +84,7 @@ private fun WidgetContent(bufferCount: Int, context: Context) {
             )
             if (bufferCount > 0) {
                 Text(
-                    text = "나중에",
+                    text = tr("나중에", "Later"),
                     style = TextStyle(
                         fontSize = 11.sp,
                         color = androidx.glance.unit.ColorProvider(Color.White.copy(alpha = 0.8f)),

@@ -49,14 +49,15 @@ import androidx.compose.ui.unit.sp
 import com.dd.took.R
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
+import com.dd.took.util.tr
 
 // ─── 데이터 정의 ────────────────────────────────────────────────────────────
 
 private enum class HelpCategory(val label: String, val emoji: String, val plus: Boolean) {
-    Time("시간 표현", "🕒", false),
-    Shortcut("빠른 단축어", "⚡", false),
-    Recur("반복", "⟲", false),
-    Buffer("나중에", "📥", false),
+    Time(tr("시간 표현", "Time phrases"), "🕒", false),
+    Shortcut(tr("빠른 단축어", "Shortcuts"), "⚡", false),
+    Recur(tr("반복", "Repeat"), "⟲", false),
+    Buffer(tr("나중에", "Later"), "📥", false),
 }
 
 private data class HelpExample(
@@ -74,73 +75,77 @@ private data class HelpSection(
 private val HELP_DATA: Map<HelpCategory, List<HelpSection>> = mapOf(
     HelpCategory.Time to listOf(
         HelpSection(
-            "절대 시간", false, listOf(
-                HelpExample("\"내일 3시 치과\"", "내일 15:00 등록"),
-                HelpExample("\"오후 5시 회의\"", "오늘 17:00 등록"),
+            tr("절대 시간", "Exact time"), false, listOf(
+                HelpExample(tr("\"내일 3시 치과\"", "\"dentist tomorrow 3pm\""), tr("내일 15:00 등록", "Added for tomorrow 15:00")),
+                HelpExample(tr("\"오후 5시 회의\"", "\"meeting at 5pm\""), tr("오늘 17:00 등록", "Added for today 17:00")),
             ),
         ),
         HelpSection(
-            "상대 시간", false, listOf(
-                HelpExample("\"30분 뒤 약\"", "+30분 후 등록"),
+            tr("상대 시간", "Relative time"), false, listOf(
+                HelpExample(tr("\"30분 뒤 약\"", "\"take medicine in 30 minutes\""), tr("+30분 후 등록", "Added for 30 min from now")),
             ),
         ),
     ),
     HelpCategory.Shortcut to listOf(
         HelpSection(
-            "출근 / 퇴근", false, listOf(
-                HelpExample("\"퇴근하고 마트\"", "오늘 19:00 등록"),
-                HelpExample("\"내일 출근길에 영양제\"", "내일 08:30 등록"),
+            tr("출근 / 퇴근", "To work / after work"), false, listOf(
+                HelpExample(tr("\"퇴근하고 마트\"", "\"groceries after work\""), tr("오늘 19:00 등록", "Added for today 19:00")),
+                HelpExample(tr("\"내일 출근길에 영양제\"", "\"vitamins on the way to work tomorrow\""), tr("내일 08:30 등록", "Added for tomorrow 08:30")),
             ),
         ),
         HelpSection(
-            "기상 / 취침 / 식사", false, listOf(
-                HelpExample("\"점심에 약 먹기\"", "오늘 12:30 등록"),
-                HelpExample("\"자기 전에 알약\"", "오늘 22:30 등록"),
+            tr("기상 / 취침 / 식사", "Wake up / bedtime / meals"), false, listOf(
+                HelpExample(tr("\"점심에 약 먹기\"", "\"take medicine at lunch\""), tr("오늘 12:30 등록", "Added for today 12:30")),
+                HelpExample(tr("\"자기 전에 알약\"", "\"pills before bed\""), tr("오늘 22:30 등록", "Added for today 22:30")),
             ),
         ),
     ),
     HelpCategory.Recur to listOf(
         HelpSection(
-            "여러 요일 한 번에", false, listOf(
-                HelpExample("\"금, 토, 일 밤 11시 마감 점검\"", "금·토·일 각각 등록"),
-                HelpExample("\"매주 월, 수, 금 헬스\"", "매주 월·수·금 반복"),
+            tr("여러 요일 한 번에", "Several days at once"), false, listOf(
+                HelpExample(tr("\"금, 토, 일 밤 11시 마감 점검\"", "\"closing check Fri, Sat, Sun at 11pm\""), tr("금·토·일 각각 등록", "Added for Fri, Sat and Sun")),
+                HelpExample(tr("\"매주 월, 수, 금 헬스\"", "\"gym every Mon, Wed, Fri\""), tr("매주 월·수·금 반복", "Repeats every Mon, Wed, Fri")),
             ),
         ),
         HelpSection(
-            "평일 / 주말", false, listOf(
-                HelpExample("\"평일 9시 영양제\"", "월~금 5개 등록"),
-                HelpExample("\"주말마다 대청소\"", "매주 토·일 반복"),
+            tr("평일 / 주말", "Weekdays / weekends"), false, listOf(
+                HelpExample(tr("\"평일 9시 영양제\"", "\"vitamins at 9 on weekdays\""), tr("월~금 5개 등록", "5 added, Mon to Fri")),
+                HelpExample(tr("\"주말마다 대청소\"", "\"deep clean every weekend\""), tr("매주 토·일 반복", "Repeats every Sat, Sun")),
             ),
         ),
         HelpSection(
-            "주 반복", false, listOf(
-                HelpExample("\"매주 월요일 헬스\"", "매주 월요일 반복"),
-                HelpExample("\"매주 금요일 회식\"", "매주 금요일 반복"),
+            tr("주 반복", "Weekly"), false, listOf(
+                HelpExample(tr("\"매주 월요일 헬스\"", "\"gym every Monday\""), tr("매주 월요일 반복", "Repeats every Monday")),
+                HelpExample(tr("\"매주 금요일 회식\"", "\"team dinner every Friday\""), tr("매주 금요일 반복", "Repeats every Friday")),
             ),
         ),
         HelpSection(
-            "매일 / 격주", false, listOf(
-                HelpExample("\"매일 9시 약\"", "매일 09:00 반복"),
-                HelpExample("\"격주 월요일 미팅\"", "격주 월요일 반복"),
+            tr("매일 / 격주", "Daily / every other week"), false, listOf(
+                HelpExample(tr("\"매일 9시 약\"", "\"medicine every day at 9\""), tr("매일 09:00 반복", "Repeats every day 09:00")),
+                HelpExample(tr("\"격주 월요일 미팅\"", "\"meeting every other Monday\""), tr("격주 월요일 반복", "Repeats every other Monday")),
             ),
         ),
     ),
     HelpCategory.Buffer to listOf(
         HelpSection(
-            "시간 표현이 없으면", false, listOf(
-                HelpExample("\"강아지 간식 사기\"", "📥 나중에 저장", isBuffered = true),
-                HelpExample("\"이력서 업데이트\"", "📥 나중에 저장", isBuffered = true),
-                HelpExample("\"청년지원 사업 알아보기\"", "📥 나중에 저장", isBuffered = true),
+            tr("시간 표현이 없으면", "When there is no time"), false, listOf(
+                HelpExample(tr("\"강아지 간식 사기\"", "\"buy dog treats\""), tr("📥 나중에 저장", "📥 Saved to Later"), isBuffered = true),
+                HelpExample(tr("\"이력서 업데이트\"", "\"update my resume\""), tr("📥 나중에 저장", "📥 Saved to Later"), isBuffered = true),
+                HelpExample(tr("\"청년지원 사업 알아보기\"", "\"look into youth support programs\""), tr("📥 나중에 저장", "📥 Saved to Later"), isBuffered = true),
             ),
         ),
     ),
 )
 
 private fun headerForCategory(cat: HelpCategory): Pair<String, String> = when (cat) {
-    HelpCategory.Time -> "이렇게 입력하면 이렇게 저장돼요" to "예시를 탭하면 입력창에 자동으로 들어가요"
-    HelpCategory.Shortcut -> "빠른 단축어" to "생활 패턴을 시간으로 변환해요"
-    HelpCategory.Recur -> "반복 일정" to "매주 / 매일 / 격주 같은 패턴을 알아들어요"
-    HelpCategory.Buffer -> "시간이 없는 메모는요?" to "자동으로 '나중에'에 들어가요"
+    HelpCategory.Time -> tr("이렇게 입력하면 이렇게 저장돼요", "Type it like this, saved like this") to
+        tr("예시를 탭하면 입력창에 자동으로 들어가요", "Tap an example to put it in the input box")
+    HelpCategory.Shortcut -> tr("빠른 단축어", "Shortcuts") to
+        tr("생활 패턴을 시간으로 변환해요", "Turns your daily routine into times")
+    HelpCategory.Recur -> tr("반복 일정", "Repeating tasks") to
+        tr("매주 / 매일 / 격주 같은 패턴을 알아들어요", "Understands patterns like every week, every day, every other week")
+    HelpCategory.Buffer -> tr("시간이 없는 메모는요?", "What about notes with no time?") to
+        tr("자동으로 '나중에'에 들어가요", "They go to Later automatically")
 }
 
 // ─── 메인 컴포저블 ──────────────────────────────────────────────────────────
@@ -204,7 +209,7 @@ fun CheatSheetBottomSheet(
                 IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "도움말 닫기",
+                        contentDescription = tr("도움말 닫기", "Close help"),
                         tint = colors.textSec,
                         modifier = Modifier.size(18.dp),
                     )
@@ -431,9 +436,14 @@ private fun BufferInfoCard() {
             text = buildAnnotatedString {
                 append("💡 ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                    append("나중에 시간을 정하면 돼요. ")
+                    append(tr("나중에 시간을 정하면 돼요. ", "You can set the time later. "))
                 }
-                append("'나중에' 탭에서 \"내일 10시\" 같은 버튼을 누르면 일정으로 옮길 수 있어요.")
+                append(
+                    tr(
+                        "'나중에' 탭에서 \"내일 10시\" 같은 버튼을 누르면 일정으로 옮길 수 있어요.",
+                        "In the Later tab, tap a button like \"Tomorrow 10am\" to move it to your schedule.",
+                    )
+                )
             },
             style = TextStyle(fontSize = 12.sp, lineHeight = 19.sp),
             color = colors.accentDark,
