@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,7 +163,7 @@ fun CapturePreviewCard(
             )
 
             // ④ 누가 해석했는지: 기기 안의 모델인지, 클라우드인지
-            aiSourceLabel(draft.source, isAiInterpreting)?.let { label ->
+            aiSourceLabel(draft.source, isAiInterpreting, draft.aiTrace?.escalated == true)?.let { label ->
                 AiSourceRow(text = label, isWorking = isAiInterpreting)
             }
         }
@@ -170,11 +171,97 @@ fun CapturePreviewCard(
 }
 
 /** AI가 만든 미리보기이거나 AI가 해석 중일 때만 표시한다. 사용자가 시간을 고친 뒤에도 출처는 남긴다 */
-internal fun aiSourceLabel(source: ParserType, isAiInterpreting: Boolean): String? = when {
+internal fun aiSourceLabel(
+    source: ParserType,
+    isAiInterpreting: Boolean,
+    escalated: Boolean = false,
+): String? = when {
     isAiInterpreting -> tr("Gemini가 읽는 중", "Gemini is reading")
+    // 기기 안의 모델이 낸 답이 검증을 통과하지 못해 클라우드 모델에 다시 물은 경우
+    escalated -> "Gemini Nano → Gemini"
     source == ParserType.AI_ON_DEVICE -> tr("Gemini Nano · 기기 안에서 해석", "Gemini Nano · interpreted on device")
     source == ParserType.AI_CLOUD -> "Gemini"
     else -> null
+}
+
+/**
+ * AI가 입력을 서로 다른 할 일 여러 개로 나눴을 때의 미리보기.
+ * 보내면 목록 그대로 한 번에 등록된다. "하나로 등록"을 누르면 입력 전체를 일정 하나로 되돌린다.
+ */
+@Composable
+fun SplitPreviewCard(
+    drafts: List<CaptureDraft>,
+    onMerge: () -> Unit,
+    modifier: Modifier = Modifier,
+    now: Long = System.currentTimeMillis(),
+) {
+    val colors = LocalTookColors.current
+    Surface(
+        color = colors.bgCard,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, colors.border),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = tr("할 일 ${drafts.size}개로 나눴어요", "Split into ${drafts.size} tasks"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.accentDark,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onMerge,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp),
+                ) {
+                    Text(
+                        text = tr("하나로 등록", "Keep as one"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textMuted,
+                    )
+                }
+            }
+            drafts.forEach { draft ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(end = 8.dp),
+                ) {
+                    Text(
+                        text = draft.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = splitTimeLabel(draft, now),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (draft.hasTime) colors.accentDark else colors.textMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
+            drafts.firstOrNull()?.let { first ->
+                aiSourceLabel(first.source, isAiInterpreting = false, escalated = first.aiTrace?.escalated == true)
+                    ?.let { label -> AiSourceRow(text = label, isWorking = false) }
+            }
+        }
+    }
+}
+
+/** 나눈 할 일 한 줄의 시간 문구. 시간이 없으면 "나중에" */
+internal fun splitTimeLabel(draft: CaptureDraft, now: Long): String {
+    val first = draft.occurrences.firstOrNull() ?: return tr("나중에", "Later")
+    val time = "${CapturePreviewLabels.dateChip(first.scheduledAt, now)} " +
+        CapturePreviewLabels.timeChip(first.scheduledAt, draft.durationMinutes)
+    val recurrence = RecurrenceLabels.describeAll(draft.recurrenceRules)
+    return if (recurrence != null) "$recurrence · $time" else time
 }
 
 @Composable

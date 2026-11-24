@@ -7,29 +7,48 @@ package com.dd.took.data.ai
  */
 object SchedulePrompt {
 
-    /** 프롬프트에 실은 예시. 단위 테스트가 이 표현들이 실제로 파싱되는지 확인한다 */
-    val EXAMPLES: List<Triple<String, String, String>> = listOf(
-        Triple("tmrw 3pm dentist", "dentist", "내일 오후 3시"),
-        Triple("내일 퇴근하고 나서 장보기", "장보기", "내일 퇴근하고"),
-        Triple("call mom after work", "call mom", "퇴근하고"),
-        Triple("금욜 저녁쯤 엄마한테 전화", "엄마한테 전화", "이번주 금요일 저녁"),
-        Triple("gym every mon wed fri at 7am", "gym", "매주 월,수,금 오전 7시"),
-        Triple("회의 끝나면 회의록 정리해야 함", "회의록 정리", "회의 끝나고"),
-        Triple("send the report before the standup", "send the report", "standup 전에"),
-        Triple("in an hour and a half take out the laundry", "take out the laundry", "90분 뒤"),
-        Triple("pay rent on the 25th every month", "pay rent", "매달 25일"),
-        Triple("다음주 화요일 2시부터 4시까지 워크숍", "워크숍", "다음주 화요일 오후 2시부터 4시까지"),
-        Triple("3 days from now renew passport", "renew passport", "3일 뒤"),
-        Triple("자기 전에 약 먹기", "약 먹기", "자기 전에"),
-        Triple("buy milk", "buy milk", ""),
-        Triple("뚜띠 간식 사기", "뚜띠 간식 사기", ""),
+    /** 프롬프트 예시 하나: 메모와, 거기서 나와야 하는 할 일들(제목, 시간 표현) */
+    data class Example(val note: String, val items: List<Pair<String, String>>) {
+        constructor(note: String, title: String, timeExpression: String) : this(note, listOf(title to timeExpression))
+    }
+
+    /** 프롬프트에 실은 예시. 단위 테스트가 이 시간 표현들이 실제로 파싱되는지 확인한다 */
+    val EXAMPLES: List<Example> = listOf(
+        Example("tmrw 3pm dentist", "dentist", "내일 오후 3시"),
+        Example("내일 퇴근하고 나서 장보기", "장보기", "내일 퇴근하고"),
+        Example("call mom after work", "call mom", "퇴근하고"),
+        Example("금욜 저녁쯤 엄마한테 전화", "엄마한테 전화", "이번주 금요일 저녁"),
+        Example("gym every mon wed fri at 7am", "gym", "매주 월,수,금 오전 7시"),
+        Example("회의 끝나면 회의록 정리해야 함", "회의록 정리", "회의 끝나고"),
+        Example("send the report before the standup", "send the report", "standup 전에"),
+        Example("in an hour and a half take out the laundry", "take out the laundry", "90분 뒤"),
+        Example("pay rent on the 25th every month", "pay rent", "매달 25일"),
+        Example("다음주 화요일 2시부터 4시까지 워크숍", "워크숍", "다음주 화요일 오후 2시부터 4시까지"),
+        Example("3 days from now renew passport", "renew passport", "3일 뒤"),
+        Example("자기 전에 약 먹기", "약 먹기", "자기 전에"),
+        Example("buy milk", "buy milk", ""),
+        Example("뚜띠 간식 사기", "뚜띠 간식 사기", ""),
+        // 한 번에 여러 할 일을 쏟아낸 메모: 따로따로 나눈다. 앞에서 말한 날짜가 이어지면 각 항목에 다시 적는다
+        Example(
+            "내일 3시 치과 가고 퇴근하고 장보기, 그리고 엄마한테 전화도 해야 함",
+            listOf("치과" to "내일 오후 3시", "장보기" to "내일 퇴근하고", "엄마한테 전화" to ""),
+        ),
+        Example(
+            "friday 10am dentist, pick up the dry cleaning after work, and book flights sometime",
+            listOf("dentist" to "이번주 금요일 오전 10시", "pick up the dry cleaning" to "이번주 금요일 퇴근하고", "book flights" to ""),
+        ),
+        // 할 일 하나에 단계가 여러 개인 것은 나누지 않는다
+        Example("내일 오전에 보고서 고쳐서 팀장님께 보내기", "보고서 고쳐서 팀장님께 보내기", "내일 오전"),
     )
 
     private val INSTRUCTIONS = """
-        You split a short to-do note into two fields. The note may be in Korean or English.
+        You turn a short note into a list of to-dos. The note may be in Korean or English.
 
+        Most notes are one to-do: return one item. Return several items only when the note clearly lists separate things to do. Do not split one to-do that has several steps, or a time range.
+
+        For each item:
         title: the thing to do, copied from the note in its original language with the time words removed. Never translate it.
-        timeExpression: when to do it, written as a Korean phrase built ONLY from the forms below. Use an empty string if the note does not say when.
+        timeExpression: when to do it, written as a Korean phrase built ONLY from the forms below. Use an empty string if the note does not say when for that item. If a day mentioned earlier in the note still applies to a later item, repeat the day in that item.
 
         Allowed forms
         - Day: 오늘, 내일, 모레, 이번주 금요일, 다음주 월요일, 12월 5일, 3일 뒤, 2주 뒤
@@ -58,8 +77,8 @@ object SchedulePrompt {
         append(
             "The note is the attached voice recording. " +
                 "transcript: write the words spoken, in the language they were spoken. " +
-                "Then fill title and timeExpression from that note. " +
-                "If the recording has no speech, return empty strings.",
+                "Then list the to-dos in that note as items. People often say several things in one recording. " +
+                "If the recording has no speech, return an empty transcript and no items.",
         )
     }
 
@@ -68,21 +87,24 @@ object SchedulePrompt {
         appendInstructionsAndExamples()
         append(
             "The note is in the attached image, for example a screenshot of a chat message, an invitation, " +
-                "a booking confirmation or a poster. Find the one main event or to-do it is about. " +
-                "note: describe it in one short line, in the language of the image, the way a person would jot it down. " +
-                "Then fill title and timeExpression from the image. A date printed in the image is written as a Day form " +
-                "like 12월 5일, followed by the clock time if one is shown. " +
-                "If the image contains no event or to-do, return empty strings.",
+                "a booking confirmation, a timetable or a poster. " +
+                "note: describe what it is about in one short line, in the language of the image, the way a person would jot it down. " +
+                "Then list the events or to-dos shown in the image as items. A chat or a ticket usually has one; a timetable can have several. " +
+                "A date printed in the image is written as a Day form like 12월 5일, followed by the clock time if one is shown. " +
+                "If the image contains no event or to-do, return an empty note and no items.",
         )
     }
 
     private fun StringBuilder.appendInstructionsAndExamples() {
         append(INSTRUCTIONS)
         append('\n')
-        EXAMPLES.forEach { (input, title, time) ->
-            append("note: ").append(input).append('\n')
-            append("title: ").append(title).append('\n')
-            append("timeExpression: ").append(time).append("\n\n")
+        EXAMPLES.forEach { example ->
+            append("note: ").append(example.note).append('\n')
+            example.items.forEachIndexed { index, (title, time) ->
+                append(index + 1).append(". title: ").append(title)
+                    .append(" | timeExpression: ").append(time).append('\n')
+            }
+            append('\n')
         }
     }
 }

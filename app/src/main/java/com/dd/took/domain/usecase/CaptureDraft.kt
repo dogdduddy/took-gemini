@@ -1,5 +1,6 @@
 package com.dd.took.domain.usecase
 
+import com.dd.took.domain.ai.AiTrace
 import com.dd.took.domain.model.ParserType
 import com.dd.tookparser.LifeSegment
 import com.dd.tookparser.PlusFeature
@@ -38,6 +39,8 @@ data class CaptureDraft(
     val timeEdited: Boolean = false,
     /** 이 초안을 만든 해석기. 기본 파서, 온디바이스 AI, 클라우드 AI 중 하나 */
     val source: ParserType = ParserType.LOCAL,
+    /** AI가 만든 초안이면 그 해석의 기록 (로그용, 화면에 보이지 않음) */
+    val aiTrace: AiTrace? = null,
 ) {
     val hasTime: Boolean get() = occurrences.isNotEmpty()
 

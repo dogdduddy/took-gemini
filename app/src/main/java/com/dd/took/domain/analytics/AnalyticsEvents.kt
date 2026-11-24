@@ -68,6 +68,12 @@ object AnalyticsEvents {
         const val SOURCE = "source"
         /** 입력 미리보기에서 날짜·시간·제목을 고친 뒤 저장했는지 ("true"/"false") */
         const val PREVIEW_EDITED = "preview_edited"
+        /** 온디바이스 답이 검증에 실패해 클라우드에 다시 물었는지 ("true"/"false") */
+        const val AI_ESCALATED = "ai_escalated"
+        /** AI 해석에 걸린 시간 구간 */
+        const val AI_LATENCY = "ai_latency"
+        /** 기본 파서 결과 대비 변화 (rescued/same/changed/split/no_time) */
+        const val AI_CHANGE = "ai_change"
         const val REASON = "reason"
         const val INPUT_LENGTH = "input_length"
         const val NAG_COUNT = "nag_count"

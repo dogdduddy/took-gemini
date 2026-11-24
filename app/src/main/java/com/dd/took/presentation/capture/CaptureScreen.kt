@@ -224,7 +224,14 @@ fun CaptureScreen(
         }
 
         val draft = uiState.draft
-        if (draft != null) {
+        if (uiState.splitDrafts.isNotEmpty()) {
+            // AI가 여러 할 일로 나눈 미리보기. 보내면 목록 그대로 등록된다
+            SplitPreviewCard(
+                drafts = uiState.splitDrafts,
+                onMerge = viewModel::onMergeSplit,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else if (draft != null) {
             // 입력 미리보기: 떠 있는 동안 예시 칩 줄은 숨긴다
             CapturePreviewCard(
                 draft = draft,
@@ -491,6 +498,7 @@ private fun FeedbackBanner(
                 is CaptureFeedback.MultiScheduled -> MaterialTheme.colorScheme.secondaryContainer
                 is CaptureFeedback.BufferedWithCalendarHint -> MaterialTheme.colorScheme.tertiaryContainer
                 is CaptureFeedback.BufferedWithPremiumCalendarHint -> MaterialTheme.colorScheme.tertiaryContainer
+                is CaptureFeedback.Batch -> MaterialTheme.colorScheme.secondaryContainer
             }
         ),
         modifier = Modifier.fillMaxWidth(),
@@ -529,6 +537,21 @@ private fun FeedbackBanner(
                         "📋 ${feedback.title} — 나중에로 옮겼어요\n프리미엄이면 캘린더에서 일정을 찾아 자동 등록해줘요",
                         "📋 ${feedback.title} · moved to Later\nWith Premium, Took finds it in your calendar and adds it automatically",
                     )
+                is CaptureFeedback.Batch -> {
+                    val summary = when {
+                        feedback.laterCount == 0 ->
+                            tr("✅ 일정 ${feedback.scheduledCount}개 등록했어요", "✅ Added ${feedback.scheduledCount} tasks")
+                        feedback.scheduledCount == 0 ->
+                            tr("📋 나중에 ${feedback.laterCount}개 등록했어요", "📋 Added ${feedback.laterCount} to Later")
+                        else -> tr(
+                            "✅ 일정 ${feedback.scheduledCount}개 · 📋 나중에 ${feedback.laterCount}개 등록했어요",
+                            "✅ Added ${feedback.scheduledCount} tasks · 📋 ${feedback.laterCount} to Later",
+                        )
+                    }
+                    summary + "\n" + feedback.items.joinToString(" · ") { (title, at) ->
+                        if (at != null) "$title ${RelativeDateFormatter.format(at)}" else title
+                    }
+                }
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             style = MaterialTheme.typography.bodyMedium,

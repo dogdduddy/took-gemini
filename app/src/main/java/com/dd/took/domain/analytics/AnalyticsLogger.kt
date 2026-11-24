@@ -59,6 +59,14 @@ fun scheduledOffsetBucket(nowMillis: Long, scheduledAtMillis: Long?): String {
 }
 
 /** 입력 길이를 저카디널리티 버킷 문자열로. */
+/** AI 해석 시간 구간 */
+fun aiLatencyBucket(millis: Long): String = when {
+    millis < 300 -> "under_300ms"
+    millis < 1_000 -> "300ms_1s"
+    millis < 3_000 -> "1s_3s"
+    else -> "over_3s"
+}
+
 fun inputLengthBucket(length: Int): String = when {
     length <= 5 -> "0to5"
     length <= 10 -> "6to10"

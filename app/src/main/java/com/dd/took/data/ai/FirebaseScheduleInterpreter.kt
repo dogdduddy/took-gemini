@@ -5,6 +5,8 @@ import com.dd.took.data.local.UserPreferences
 import com.dd.took.di.ApplicationScope
 import com.dd.took.domain.ai.AiSource
 import com.dd.took.domain.ai.AiStatus
+import com.dd.took.domain.ai.InferenceRoute
+import com.dd.took.domain.ai.InterpretedItem
 import com.dd.took.domain.ai.Interpretation
 import com.dd.took.domain.ai.OnDeviceState
 import com.dd.took.domain.ai.ScheduleInterpreter
@@ -73,23 +75,36 @@ class FirebaseScheduleInterpreter @Inject constructor(
         }
     }
 
-    override suspend fun interpret(input: String): Interpretation? {
+    override suspend fun interpret(input: String, route: InferenceRoute): Interpretation? {
         val cloudAllowed = userPreferences.settings.first().cloudAiEnabled
-        val current = mutex.withLock { chooseOnDevice(force = false) }
-        val onDeviceReady = current.state == OnDeviceState.AVAILABLE
-        if (!onDeviceReady && !cloudAllowed) return null
+        val generativeModel: GenerativeModel
+        val modelLabel: String
+        when (route) {
+            InferenceRoute.CLOUD_ONLY -> {
+                if (!cloudAllowed) return null
+                generativeModel = model(option = null, cloudAllowed = true)
+                modelLabel = "cloud only"
+            }
+            InferenceRoute.HYBRID -> {
+                val current = mutex.withLock { chooseOnDevice(force = false) }
+                val onDeviceReady = current.state == OnDeviceState.AVAILABLE
+                if (!onDeviceReady && !cloudAllowed) return null
+                generativeModel = model(current.option, cloudAllowed)
+                modelLabel = current.modelName ?: "cloud"
+            }
+        }
 
         return try {
-            val response = model(current.option, cloudAllowed)
-                .generateObject(ScheduleIntent.firebaseAISchema(), SchedulePrompt.build(input))
-            val intent = response.getObject() ?: return null
+            val response = generativeModel
+                .generateObject(ScheduleIntentList.firebaseAISchema(), SchedulePrompt.build(input))
+            val intents = response.getObject()?.items ?: return null
             val source = if (response.response.inferenceSource == InferenceSource.ON_DEVICE) {
                 AiSource.ON_DEVICE
             } else {
                 AiSource.CLOUD
             }
-            Log.i(TAG, "interpreted by $source (${current.modelName ?: "cloud"})")
-            Interpretation(title = intent.title, timeExpression = intent.timeExpression, source = source)
+            Log.i(TAG, "interpreted by $source ($modelLabel): ${intents.size} item(s)")
+            Interpretation(items = intents.map { it.toItem() }, source = source)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -97,6 +112,8 @@ class FirebaseScheduleInterpreter @Inject constructor(
             null
         }
     }
+
+    private fun ScheduleIntent.toItem() = InterpretedItem(title = title, timeExpression = timeExpression)
 
     override suspend fun interpretAudio(audio: ByteArray, mimeType: String): MediaInterpretation? {
         if (!userPreferences.settings.first().cloudAiEnabled) return null
@@ -109,10 +126,10 @@ class FirebaseScheduleInterpreter @Inject constructor(
             val intent = model(option = null, cloudAllowed = true)
                 .generateObject(VoiceScheduleIntent.firebaseAISchema(), request)
                 .getObject() ?: return null
-            if (intent.transcript.isBlank() && intent.title.isBlank()) return null
+            if (intent.transcript.isBlank() && intent.items.isEmpty()) return null
             MediaInterpretation(
                 text = intent.transcript,
-                interpretation = Interpretation(intent.title, intent.timeExpression, AiSource.CLOUD),
+                interpretation = Interpretation(intent.items.map { it.toItem() }, AiSource.CLOUD),
             )
         } catch (e: CancellationException) {
             throw e
@@ -132,10 +149,10 @@ class FirebaseScheduleInterpreter @Inject constructor(
             val intent = model(option = null, cloudAllowed = true)
                 .generateObject(ImageScheduleIntent.firebaseAISchema(), request)
                 .getObject() ?: return null
-            if (intent.note.isBlank() && intent.title.isBlank()) return null
+            if (intent.items.isEmpty()) return null
             MediaInterpretation(
                 text = intent.note,
-                interpretation = Interpretation(intent.title, intent.timeExpression, AiSource.CLOUD),
+                interpretation = Interpretation(intent.items.map { it.toItem() }, AiSource.CLOUD),
             )
         } catch (e: CancellationException) {
             throw e

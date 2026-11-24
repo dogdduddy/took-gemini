@@ -62,4 +62,33 @@ sealed class CaptureResult {
         val id: Long,
         val title: String,
     ) : CaptureResult()
+
+    /** 한 번의 입력에서 서로 다른 할 일 여러 개가 등록됨 (AI가 나눈 경우). 각 항목은 Batch가 아닌 결과 */
+    data class Batch(val results: List<CaptureResult>) : CaptureResult() {
+        val scheduledCount: Int get() = results.count { it.scheduledTime() != null }
+        val laterCount: Int get() = results.size - scheduledCount
+    }
+}
+
+/** 결과의 제목. 제목이 없는 결과(Empty, Batch)는 null */
+fun CaptureResult.title(): String? = when (this) {
+    is CaptureResult.Scheduled -> title
+    is CaptureResult.CompletedScheduled -> title
+    is CaptureResult.Buffered -> title
+    is CaptureResult.ScheduledRecurring -> title
+    is CaptureResult.MultiScheduled -> title
+    is CaptureResult.ScheduledWithPremiumHint -> title
+    is CaptureResult.BufferedWithCalendarHint -> title
+    is CaptureResult.BufferedWithPremiumCalendarHint -> title
+    is CaptureResult.Batch, CaptureResult.Empty -> null
+}
+
+/** 일정으로 등록됐으면 그 (첫) 시각, "나중에"로 갔으면 null */
+fun CaptureResult.scheduledTime(): Long? = when (this) {
+    is CaptureResult.Scheduled -> scheduledAt
+    is CaptureResult.CompletedScheduled -> scheduledAt
+    is CaptureResult.ScheduledRecurring -> scheduledAt
+    is CaptureResult.ScheduledWithPremiumHint -> scheduledAt
+    is CaptureResult.MultiScheduled -> scheduledTimes.minOrNull()
+    else -> null
 }

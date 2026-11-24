@@ -24,6 +24,68 @@ object AiScheduleResolver {
     private val DAYS_LATER = Regex("""(\d+)\s*일\s*(?:뒤|후)""")
     private val WEEKS_LATER = Regex("""(\d+|일)\s*주일?\s*(?:뒤|후)""")
 
+    /** 한 번에 등록하는 할 일 수의 상한. 모델이 지나치게 잘게 나누는 것을 막는다 */
+    internal const val MAX_ITEMS = 8
+
+    /**
+     * 모델의 해석을 평가한 결과.
+     *
+     * @param results 등록할 할 일들(1개 이상). 모델이 쓸 만한 답을 내지 못했으면 null이고, 그때는 기본 파서 결과를 쓴다
+     * @param verified 모델의 답이 검증을 통과했는지. 통과하지 못한 온디바이스 답은 클라우드에 다시 묻는다
+     */
+    data class Evaluation(
+        val results: List<TimeParseResult>?,
+        val verified: Boolean,
+    )
+
+    /**
+     * 모델의 해석을 파서로 계산하고, 동시에 그 답을 검증한다. 파서가 계산기이자 심판이다.
+     *
+     * 검증에 실패하는 경우:
+     * - 모델이 시간 표현을 썼는데 파서가 읽지 못한다 (약속한 문법을 벗어났다)
+     * - 모델은 시간이 없다고 했는데 기본 파서는 시간 표현을 봤다 ([local]이 NeedsFallback)
+     *
+     * @param local 같은 문장에 대한 기본 파서의 결과. 음성·이미지처럼 비교할 것이 없으면 null
+     */
+    fun evaluate(
+        rawInput: String,
+        interpretation: Interpretation,
+        local: TimeParseResult?,
+        parser: TimeParser,
+        segmentResolver: LifeSegmentResolver?,
+        calendarResolver: CalendarContextResolver?,
+        now: Instant = Clock.System.now(),
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    ): Evaluation {
+        val nonEmpty = interpretation.items
+            .filter { it.title.isNotBlank() || it.timeExpression.isNotBlank() }
+            .take(MAX_ITEMS)
+        // 여러 개로 나뉜 경우 제목 없는 조각은 버린다 (시간만 있는 조각은 할 일이 아니다)
+        val items = if (nonEmpty.size > 1) nonEmpty.filter { it.title.isNotBlank() } else nonEmpty
+        val localSawTime = local is TimeParseResult.NeedsFallback
+
+        fun resolveItem(item: InterpretedItem): TimeParseResult? =
+            resolve(rawInput, item, parser, segmentResolver, calendarResolver, now, timeZone)
+
+        if (items.size <= 1) {
+            val item = items.firstOrNull()
+            if (item == null || item.timeExpression.isBlank()) {
+                return Evaluation(results = null, verified = !localSawTime)
+            }
+            val resolved = resolveItem(item)
+            return Evaluation(results = resolved?.let { listOf(it) }, verified = resolved != null)
+        }
+
+        // 할 일이 여러 개: 시각을 못 구한 항목은 제목만 가지고 "나중에"로 간다
+        var verified = true
+        val results = items.map { item ->
+            val resolved = if (item.timeExpression.isBlank()) null else resolveItem(item)
+            if (resolved == null && item.timeExpression.isNotBlank()) verified = false
+            resolved ?: TimeParseResult.Buffered(item.title.trim().ifBlank { item.timeExpression.trim() })
+        }
+        return Evaluation(results = results, verified = verified)
+    }
+
     /**
      * @return 모델의 시간 표현으로 일정을 만들 수 있으면 그 결과, 아니면 null(기존 파서 결과를 쓴다)
      */
@@ -36,9 +98,22 @@ object AiScheduleResolver {
         now: Instant = Clock.System.now(),
         timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): TimeParseResult? {
-        val expression = normalize(interpretation.timeExpression, now, timeZone)
+        val item = interpretation.items.firstOrNull() ?: return null
+        return resolve(rawInput, item, parser, segmentResolver, calendarResolver, now, timeZone)
+    }
+
+    private fun resolve(
+        rawInput: String,
+        item: InterpretedItem,
+        parser: TimeParser,
+        segmentResolver: LifeSegmentResolver?,
+        calendarResolver: CalendarContextResolver?,
+        now: Instant,
+        timeZone: TimeZone,
+    ): TimeParseResult? {
+        val expression = normalize(item.timeExpression, now, timeZone)
         if (expression.isBlank()) return null
-        val title = interpretation.title.trim().ifBlank { rawInput.trim() }
+        val title = item.title.trim().ifBlank { rawInput.trim() }
 
         withDayPrefix(expression, parser, segmentResolver, timeZone)?.let { return it.copy(title = title) }
 

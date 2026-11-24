@@ -14,6 +14,8 @@ import com.dd.took.domain.usecase.CaptureDraft
 import com.dd.took.domain.usecase.CaptureDraftEditor
 import com.dd.took.domain.usecase.CaptureResult
 import com.dd.took.domain.usecase.CaptureTaskUseCase
+import com.dd.took.domain.usecase.scheduledTime
+import com.dd.took.domain.usecase.title
 import com.dd.took.domain.usecase.CompleteTaskUseCase
 import com.dd.took.domain.usecase.DeleteTaskUseCase
 import com.dd.took.domain.usecase.LogEventUseCase
@@ -109,9 +111,14 @@ class CaptureViewModel @Inject constructor(
         if (text.isBlank()) return
         // 잠금 상태면 사용자가 고친 미리보기 그대로 저장한다
         val editedDraft = state.draft?.takeIf { state.isDraftLocked }
-        // AI가 해석한 미리보기를 보고 보낸 경우: 다시 해석하지 않고 본 그대로 저장한다
-        val aiDraft = state.draft?.takeIf {
-            !state.isDraftLocked && it.source != ParserType.LOCAL && it.rawInput == text
+        // AI가 여러 할 일로 나눈 미리보기를 보고 보낸 경우: 본 그대로 한 번에 저장한다
+        val splitDrafts = state.splitDrafts.takeIf {
+            !state.isDraftLocked && it.isNotEmpty() && it.first().rawInput == text
+        }
+        // AI가 해석한 미리보기를 보고 보냈거나 "하나로 등록"을 고른 경우: 다시 해석하지 않고 본 그대로 저장한다
+        val shownDraft = state.draft?.takeIf {
+            !state.isDraftLocked && it.rawInput == text &&
+                (it.source != ParserType.LOCAL || state.splitDismissed)
         }
 
         cancelPreview()
@@ -122,13 +129,16 @@ class CaptureViewModel @Inject constructor(
                 draft = null,
                 isDraftLocked = false,
                 draftSheet = null,
+                splitDrafts = emptyList(),
+                splitDismissed = false,
             )
         }
 
         viewModelScope.launch {
             val result = when {
                 editedDraft != null -> captureTaskUseCase.commitDraft(editedDraft)
-                aiDraft != null -> captureTaskUseCase.commitDraft(aiDraft, edited = false)
+                splitDrafts != null -> captureTaskUseCase.commitDrafts(splitDrafts)
+                shownDraft != null -> captureTaskUseCase.commitDraft(shownDraft, edited = false)
                 else -> captureTaskUseCase.commit(text)
             }
             handleCaptureResult(result)
@@ -143,6 +153,8 @@ class CaptureViewModel @Inject constructor(
      */
     private fun schedulePreview(text: String, debounce: Boolean = true) {
         cancelPreview()
+        // 입력이 바뀌면 이전 문장에 대한 나누기 결과는 버린다
+        _uiState.update { it.copy(splitDrafts = emptyList(), splitDismissed = false) }
         if (text.isBlank()) {
             _uiState.update { it.copy(draft = null) }
             return
@@ -158,18 +170,25 @@ class CaptureViewModel @Inject constructor(
 
             delay(AI_PREVIEW_IDLE_MS)
             _uiState.update { it.copy(isAiInterpreting = true) }
-            val aiDraft = withContext(Dispatchers.IO) {
-                runCatching { captureTaskUseCase.previewDraftWithAi(text) }.getOrNull()
+            val aiDrafts = withContext(Dispatchers.IO) {
+                runCatching { captureTaskUseCase.previewDraftsWithAi(text) }.getOrNull()
             }
             _uiState.update { state ->
                 when {
                     state.isDraftLocked || state.inputText.text != text -> state
-                    // AI가 일정을 만들지 못했으면 기본 파서 미리보기를 그대로 둔다
-                    aiDraft == null -> state.copy(isAiInterpreting = false)
-                    else -> state.copy(draft = aiDraft, isAiInterpreting = false)
+                    // AI가 쓸 만한 답을 내지 못했으면 기본 파서 미리보기를 그대로 둔다
+                    aiDrafts.isNullOrEmpty() -> state.copy(isAiInterpreting = false)
+                    // 서로 다른 할 일 여러 개: 목록으로 보여 준다. 기본 파서 초안은 "하나로 등록"용으로 남겨 둔다
+                    aiDrafts.size > 1 -> state.copy(splitDrafts = aiDrafts, isAiInterpreting = false)
+                    else -> state.copy(draft = aiDrafts.single(), isAiInterpreting = false)
                 }
             }
         }
+    }
+
+    /** AI가 나눈 여러 할 일 대신 입력 전체를 일정 하나로 등록하기로 한다 */
+    fun onMergeSplit() {
+        _uiState.update { it.copy(splitDrafts = emptyList(), splitDismissed = true) }
     }
 
     /** 진행 중인 미리보기(기본 파서·AI)를 멈춘다 */
@@ -304,6 +323,9 @@ class CaptureViewModel @Inject constructor(
                         CaptureFeedback.BufferedWithCalendarHint(result.title, result.hint)
                     is CaptureResult.BufferedWithPremiumCalendarHint ->
                         CaptureFeedback.BufferedWithPremiumCalendarHint(result.title)
+                    is CaptureResult.Batch -> CaptureFeedback.Batch(
+                        result.results.mapNotNull { item -> item.title()?.let { it to item.scheduledTime() } },
+                    )
                     is CaptureResult.Empty -> null
                 },
                 leadSuggestion = leadSuggestionOf(result),

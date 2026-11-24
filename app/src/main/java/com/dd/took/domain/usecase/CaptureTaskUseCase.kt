@@ -2,12 +2,14 @@ package com.dd.took.domain.usecase
 
 import com.dd.took.data.local.UserPreferences
 import com.dd.took.data.local.calendar.CalendarProviderClient
+import com.dd.took.domain.ai.AiCapturePipeline
 import com.dd.took.domain.ai.AiScheduleResolver
 import com.dd.took.domain.ai.AiSource
-import com.dd.took.domain.ai.ScheduleInterpreter
+import com.dd.took.domain.ai.AiTrace
 import com.dd.took.domain.ai.MediaInterpretation
 import com.dd.took.domain.analytics.AnalyticsEvents
 import com.dd.took.domain.analytics.AnalyticsLogger
+import com.dd.took.domain.analytics.aiLatencyBucket
 import com.dd.took.domain.analytics.dayOfWeek
 import com.dd.took.domain.analytics.hourOfDay
 import com.dd.took.domain.analytics.inputLengthBucket
@@ -36,7 +38,7 @@ import javax.inject.Inject
 
 class CaptureTaskUseCase @Inject constructor(
     private val timeParser: TimeParser,
-    private val scheduleInterpreter: ScheduleInterpreter,
+    private val aiCapturePipeline: AiCapturePipeline,
     private val taskRepository: TaskRepository,
     private val logEventUseCase: LogEventUseCase,
     private val userPreferences: UserPreferences,
@@ -80,21 +82,22 @@ class CaptureTaskUseCase @Inject constructor(
         }
 
     /**
-     * 입력이 멈췄을 때 AI(온디바이스 우선, 클라우드 폴백)로 다시 해석한 초안.
-     * AI를 쓸 수 없거나 AI가 일정을 만들지 못하면 null이고, 그때는 기본 파서의 미리보기를 그대로 둔다.
+     * 입력이 멈췄을 때 AI(온디바이스 우선, 필요하면 클라우드)로 다시 해석한 초안들.
+     * 할 일이 하나면 초안도 하나, AI가 여러 할 일로 나눴으면 여러 개다.
+     * AI를 쓸 수 없거나 AI가 쓸 만한 답을 내지 못하면 null이고, 그때는 기본 파서의 미리보기를 그대로 둔다.
      */
-    suspend fun previewDraftWithAi(rawInput: String): CaptureDraft? {
+    suspend fun previewDraftsWithAi(rawInput: String): List<CaptureDraft>? {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return null
 
         val isPremium = premiumEntitlementRepository.isPremiumNow()
-        val ai = parseWithAi(
-            trimmed = trimmed,
-            segmentResolver = LifeSegmentResolver(userPreferences.getLifeScheduleSync(), isPremium),
-            calendarResolver = calendarResolverFor(isPremium),
-            timeoutMs = AI_PREVIEW_TIMEOUT_MS,
-        ) ?: return null
-        return ai.result.toDraft(trimmed, ai.source.toParserType())
+        val segmentResolver = LifeSegmentResolver(userPreferences.getLifeScheduleSync(), isPremium)
+        val calendarResolver = calendarResolverFor(isPremium)
+        val local = timeParser.parse(trimmed, segmentResolver, calendarResolver)
+        val ai = withTimeoutOrNull(AI_PREVIEW_TIMEOUT_MS) {
+            aiCapturePipeline.run(trimmed, local, segmentResolver, calendarResolver)
+        } ?: return null
+        return ai.results.map { it.toDraft(trimmed, ai.source.toParserType()).copy(aiTrace = ai.trace) }
     }
 
     /**
@@ -107,7 +110,8 @@ class CaptureTaskUseCase @Inject constructor(
         media: MediaInterpretation,
         source: String,
     ): CaptureResult {
-        val trimmed = media.text.trim().ifBlank { media.interpretation.title.trim() }
+        val trimmed = media.text.trim()
+            .ifBlank { media.interpretation.items.joinToString(", ") { it.title.trim() } }
         if (trimmed.isBlank()) return CaptureResult.Empty
 
         val startTime = System.currentTimeMillis()
@@ -115,50 +119,71 @@ class CaptureTaskUseCase @Inject constructor(
         val segmentResolver = LifeSegmentResolver(userPreferences.getLifeScheduleSync(), isPremium)
         val calendarResolver = calendarResolverFor(isPremium)
 
-        val aiResult = AiScheduleResolver.resolve(
+        // 음성·이미지는 이미 클라우드 모델이 해석했다. 시각 계산과 검증만 기기에서 한다
+        val aiResults = AiScheduleResolver.evaluate(
             rawInput = trimmed,
             interpretation = media.interpretation,
+            local = null,
             parser = timeParser,
             segmentResolver = segmentResolver,
             calendarResolver = calendarResolver,
-        )
-        val parseResult = aiResult ?: timeParser.parse(trimmed, segmentResolver, calendarResolver)
+        ).results
+        val results = aiResults ?: listOf(timeParser.parse(trimmed, segmentResolver, calendarResolver))
 
-        return save(
+        return saveAll(
             trimmed = trimmed,
-            parseResult = parseResult,
-            parserUsed = if (aiResult != null) ParserType.AI_CLOUD else ParserType.LOCAL,
+            results = results,
+            parserUsed = if (aiResults != null) ParserType.AI_CLOUD else ParserType.LOCAL,
             isPremium = isPremium,
-            accumulatedPlusFeatures = parseResult.triggeredPlusFeatures(),
             parseDuration = System.currentTimeMillis() - startTime,
             source = source,
             previewEdited = false,
+            aiTrace = null,
         )
     }
 
-    private data class AiParse(val result: TimeParseResult, val source: AiSource)
-
-    /**
-     * 모델이 문장을 "제목 + 시간 표현"으로 바꾸고, 실제 시각은 기기 안의 파서가 계산한다.
-     * 캘린더와 생활 패턴은 모델에 보내지 않는다.
-     */
-    private suspend fun parseWithAi(
+    /** 결과가 하나면 그대로, 여러 개면 하나씩 저장해 [CaptureResult.Batch]로 묶는다 */
+    private suspend fun saveAll(
         trimmed: String,
-        segmentResolver: LifeSegmentResolver,
-        calendarResolver: CalendarContextResolver?,
-        timeoutMs: Long,
-    ): AiParse? {
-        val interpretation = withTimeoutOrNull(timeoutMs) { scheduleInterpreter.interpret(trimmed) }
-            ?: return null
-        val result = AiScheduleResolver.resolve(
-            rawInput = trimmed,
-            interpretation = interpretation,
-            parser = timeParser,
-            segmentResolver = segmentResolver,
-            calendarResolver = calendarResolver,
-        ) ?: return null
-        return AiParse(result, interpretation.source)
+        results: List<TimeParseResult>,
+        parserUsed: ParserType,
+        isPremium: Boolean,
+        parseDuration: Long,
+        source: String,
+        previewEdited: Boolean,
+        aiTrace: AiTrace?,
+    ): CaptureResult {
+        val saved = results.map { result ->
+            save(
+                trimmed = trimmed,
+                parseResult = result,
+                parserUsed = parserUsed,
+                isPremium = isPremium,
+                accumulatedPlusFeatures = result.triggeredPlusFeatures(),
+                parseDuration = parseDuration,
+                source = source,
+                previewEdited = previewEdited,
+                aiTrace = aiTrace,
+            )
+        }
+        return saved.singleOrNull() ?: CaptureResult.Batch(saved)
     }
+
+    /** 쉼표, 줄바꿈, "그리고"로 이어 쓴 입력은 할 일이 여러 개일 가능성이 높다 */
+    private fun looksLikeSeveralTasks(input: String): Boolean =
+        SEVERAL_TASKS_HINT.containsMatchIn(input)
+
+    /** AI 해석 기록은 화면에 보이지 않고 분석 이벤트로만 남는다. 문장 내용은 들어가지 않는다 */
+    private fun AiTrace?.toAnalyticsParams(): Map<String, String> =
+        if (this == null) {
+            emptyMap()
+        } else {
+            mapOf(
+                AnalyticsEvents.Param.AI_ESCALATED to escalated.toString(),
+                AnalyticsEvents.Param.AI_LATENCY to aiLatencyBucket(latencyMs),
+                AnalyticsEvents.Param.AI_CHANGE to change.name.lowercase(),
+            )
+        }
 
     private fun calendarResolverFor(isPremium: Boolean): CalendarContextResolver? =
         if (isPremium) CalendarContextResolver(calendarProviderClient::findNearestEventByKeywords) else null
@@ -189,9 +214,32 @@ class CaptureTaskUseCase @Inject constructor(
             parserUsed = if (draft.timeEdited) ParserType.MANUAL else draft.source,
             isPremium = premiumEntitlementRepository.isPremiumNow(),
             accumulatedPlusFeatures = parseResult.triggeredPlusFeatures(),
-            parseDuration = 0L,
+            parseDuration = draft.aiTrace?.latencyMs ?: 0L,
             source = source,
             previewEdited = edited,
+            aiTrace = draft.aiTrace.takeUnless { draft.timeEdited },
+        )
+    }
+
+    /**
+     * AI가 여러 할 일로 나눈 미리보기를 본 그대로 한 번에 저장한다.
+     */
+    suspend fun commitDrafts(
+        drafts: List<CaptureDraft>,
+        source: String = AnalyticsEvents.Source.APP,
+    ): CaptureResult {
+        val first = drafts.firstOrNull() ?: return CaptureResult.Empty
+        val trimmed = first.rawInput.trim()
+        if (trimmed.isBlank()) return CaptureResult.Empty
+        return saveAll(
+            trimmed = trimmed,
+            results = drafts.map { it.toParseResult() },
+            parserUsed = first.source,
+            isPremium = premiumEntitlementRepository.isPremiumNow(),
+            parseDuration = first.aiTrace?.latencyMs ?: 0L,
+            source = source,
+            previewEdited = false,
+            aiTrace = first.aiTrace,
         )
     }
 
@@ -203,6 +251,7 @@ class CaptureTaskUseCase @Inject constructor(
         rawInput: String,
         usePremiumOverride: Boolean = false,
         source: String = AnalyticsEvents.Source.APP,
+        inForeground: Boolean = true,
     ): CaptureResult {
         val trimmed = rawInput.trim()
         if (trimmed.isBlank()) return CaptureResult.Empty
@@ -251,15 +300,33 @@ class CaptureTaskUseCase @Inject constructor(
 
         // AI 해석이 기본이다. 기본 파서가 이미 일정을 만들었으면 짧게만 기다려 즉시성을 지키고,
         // 못 만들었으면 더 기다린다. AI가 일정을 만들지 못하면 기본 파서 결과를 쓴다.
-        val aiTimeoutMs = if (parseResult is TimeParseResult.Scheduled) {
+        // 한 번에 여러 할 일을 적은 것 같으면 기본 파서는 첫 번째만 읽으므로 AI를 끝까지 기다린다.
+        val aiTimeoutMs = if (parseResult is TimeParseResult.Scheduled && !looksLikeSeveralTasks(trimmed)) {
             AI_COMMIT_TIMEOUT_WHEN_PARSED_MS
         } else {
             AI_COMMIT_TIMEOUT_MS
         }
-        parseWithAi(trimmed, segmentResolver, calendarResolver, aiTimeoutMs)?.let { ai ->
-            parseResult = ai.result
+        val localResult = parseResult
+        val ai = withTimeoutOrNull(aiTimeoutMs) {
+            aiCapturePipeline.run(trimmed, localResult, segmentResolver, calendarResolver, inForeground)
+        }
+        if (ai != null && ai.results.size > 1) {
+            // AI가 서로 다른 할 일 여러 개로 나눴다
+            return saveAll(
+                trimmed = trimmed,
+                results = ai.results,
+                parserUsed = ai.source.toParserType(),
+                isPremium = isPremium,
+                parseDuration = System.currentTimeMillis() - startTime,
+                source = source,
+                previewEdited = false,
+                aiTrace = ai.trace,
+            )
+        }
+        if (ai != null) {
+            parseResult = ai.results.single()
             parserUsed = ai.source.toParserType()
-            accumulatedPlusFeatures = accumulatedPlusFeatures + ai.result.triggeredPlusFeatures()
+            accumulatedPlusFeatures = accumulatedPlusFeatures + parseResult.triggeredPlusFeatures()
         }
 
         val parseDuration = System.currentTimeMillis() - startTime
@@ -273,6 +340,7 @@ class CaptureTaskUseCase @Inject constructor(
             parseDuration = parseDuration,
             source = source,
             previewEdited = false,
+            aiTrace = ai?.trace,
         )
     }
 
@@ -286,6 +354,7 @@ class CaptureTaskUseCase @Inject constructor(
         parseDuration: Long,
         source: String,
         previewEdited: Boolean,
+        aiTrace: AiTrace? = null,
     ): CaptureResult {
         // 캘린더 트리거: 파서가 감지한 CALENDAR_CONTEXT feature로 판단
         val hasCalendarTrigger = !isPremium &&
@@ -475,7 +544,7 @@ class CaptureTaskUseCase @Inject constructor(
                     is CaptureResult.MultiScheduled -> result.title
                     is CaptureResult.BufferedWithCalendarHint -> result.title
                     is CaptureResult.BufferedWithPremiumCalendarHint -> result.title
-                    is CaptureResult.Empty -> ""
+                    is CaptureResult.Empty, is CaptureResult.Batch -> ""
                 },
                 hadTimeInfo = result is CaptureResult.Scheduled
                     || result is CaptureResult.CompletedScheduled
@@ -508,6 +577,7 @@ class CaptureTaskUseCase @Inject constructor(
                 is CaptureResult.BufferedWithCalendarHint -> "calendar_hint"
                 is CaptureResult.BufferedWithPremiumCalendarHint -> "premium_calendar_hint"
                 is CaptureResult.Empty -> "empty"
+                is CaptureResult.Batch -> "batch"
             }
             val lifeSegment = (parseResult as? TimeParseResult.Scheduled)
                 ?.matchedSegment?.triggerPatterns?.firstOrNull() ?: "none"
@@ -524,7 +594,7 @@ class CaptureTaskUseCase @Inject constructor(
                     AnalyticsEvents.Param.SCHEDULED_OFFSET to scheduledOffsetBucket(now, scheduledAt),
                     AnalyticsEvents.Param.SOURCE to source,
                     AnalyticsEvents.Param.PREVIEW_EDITED to previewEdited.toString(),
-                ),
+                ) + aiTrace.toAnalyticsParams(),
             )
         }
 
@@ -542,6 +612,8 @@ class CaptureTaskUseCase @Inject constructor(
     }
 
     private companion object {
+        val SEVERAL_TASKS_HINT = Regex("""[,\n]|\s그리고\s|\sand\s""")
+
         /** 입력이 멈춘 뒤 미리보기를 AI로 다시 해석할 때 */
         const val AI_PREVIEW_TIMEOUT_MS = 8_000L
         /** 저장 시, 기본 파서가 일정을 만들지 못했을 때 */

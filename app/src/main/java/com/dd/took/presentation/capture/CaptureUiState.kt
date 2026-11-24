@@ -23,6 +23,10 @@ data class CaptureUiState(
     val draft: CaptureDraft? = null,
     /** 기본 파서 미리보기를 띄운 뒤 AI가 같은 문장을 다시 해석하는 중 */
     val isAiInterpreting: Boolean = false,
+    /** AI가 입력을 서로 다른 할 일 여러 개로 나눈 결과. 비어 있지 않으면 미리보기에 목록으로 보여 준다 */
+    val splitDrafts: List<CaptureDraft> = emptyList(),
+    /** 사용자가 "하나로 등록"을 골랐다. 같은 입력을 다시 나누지 않는다 */
+    val splitDismissed: Boolean = false,
     /** 미리보기를 고치는 중: 원문 입력창은 잠기고 미리보기와 전송 버튼만 쓸 수 있다 */
     val isDraftLocked: Boolean = false,
     /** 미리보기에서 연 날짜·시간 선택 시트 */
@@ -84,4 +88,10 @@ sealed class CaptureFeedback {
     data class BufferedWithPremiumCalendarHint(
         val title: String,
     ) : CaptureFeedback()
+
+    /** 한 번의 입력에서 서로 다른 할 일 여러 개가 등록됨: (제목, 일정 시각 또는 나중에면 null) */
+    data class Batch(val items: List<Pair<String, Long?>>) : CaptureFeedback() {
+        val scheduledCount: Int get() = items.count { it.second != null }
+        val laterCount: Int get() = items.size - scheduledCount
+    }
 }

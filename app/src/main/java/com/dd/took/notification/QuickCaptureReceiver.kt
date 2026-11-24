@@ -39,6 +39,8 @@ class QuickCaptureReceiver : BroadcastReceiver() {
                 val result = captureTaskUseCase.commit(
                     rawInput = text,
                     source = AnalyticsEvents.Source.NOTIFICATION,
+                    // 알림에서 보낸 입력은 앱이 화면에 없는 상태에서 처리된다. 온디바이스 추론은 포그라운드에서만 된다
+                    inForeground = false,
                 )
 
                 val feedback = result.toShortFeedback()

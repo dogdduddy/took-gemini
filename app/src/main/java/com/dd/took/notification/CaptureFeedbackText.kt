@@ -13,5 +13,13 @@ fun CaptureResult.toShortFeedback(): String = when (val result = this) {
     is CaptureResult.MultiScheduled -> tr("\"${result.title}\" 일정 ${result.scheduledTimes.size}개 등록됨", "Added \"${result.title}\" (${result.scheduledTimes.size} tasks)")
     is CaptureResult.BufferedWithCalendarHint -> tr("\"${result.title}\" 나중에로 옮겼어요", "Moved \"${result.title}\" to Later")
     is CaptureResult.BufferedWithPremiumCalendarHint -> tr("\"${result.title}\" 나중에로 옮겼어요", "Moved \"${result.title}\" to Later")
+    is CaptureResult.Batch -> when {
+        result.laterCount == 0 -> tr("일정 ${result.scheduledCount}개 등록됨", "Added ${result.scheduledCount} tasks")
+        result.scheduledCount == 0 -> tr("나중에 ${result.laterCount}개 등록됨", "Added ${result.laterCount} to Later")
+        else -> tr(
+            "일정 ${result.scheduledCount}개, 나중에 ${result.laterCount}개 등록됨",
+            "Added ${result.scheduledCount} tasks and ${result.laterCount} to Later",
+        )
+    }
     is CaptureResult.Empty -> tr("입력이 비어있어요", "The input is empty")
 }

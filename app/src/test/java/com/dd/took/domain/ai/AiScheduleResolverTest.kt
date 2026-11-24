@@ -58,15 +58,108 @@ class AiScheduleResolverTest {
 
     @Test
     fun `프롬프트 예시의 시간 표현은 모두 파서가 해석한다`() {
-        SchedulePrompt.EXAMPLES.forEach { (note, title, expression) ->
-            val result = resolve(expression, title)
-            if (expression.isEmpty()) {
-                assertThat(result).isNull()
-            } else {
-                val s = result as? TimeParseResult.Scheduled ?: error("예시 '$note' → '$expression' 해석 실패: $result")
-                assertThat(s.title).isEqualTo(title)
+        SchedulePrompt.EXAMPLES.forEach { example ->
+            example.items.forEach { (title, expression) ->
+                val result = resolve(expression, title)
+                if (expression.isEmpty()) {
+                    assertThat(result).isNull()
+                } else {
+                    val s = result as? TimeParseResult.Scheduled
+                        ?: error("예시 '${example.note}' → '$expression' 해석 실패: $result")
+                    assertThat(s.title).isEqualTo(title)
+                }
             }
         }
+    }
+
+    @Test
+    fun `프롬프트 예시는 검증을 통과한다`() {
+        SchedulePrompt.EXAMPLES.forEach { example ->
+            val interpretation = Interpretation(
+                example.items.map { (title, expression) -> InterpretedItem(title, expression) },
+                AiSource.ON_DEVICE,
+            )
+            assertThat(evaluate(interpretation).verified).isTrue()
+        }
+    }
+
+    private fun evaluate(
+        interpretation: Interpretation,
+        local: TimeParseResult? = TimeParseResult.Buffered("원문"),
+    ) = AiScheduleResolver.evaluate(
+        rawInput = "원문",
+        interpretation = interpretation,
+        local = local,
+        parser = parser,
+        segmentResolver = segments,
+        calendarResolver = calendar,
+        now = now,
+        timeZone = tz,
+    )
+
+    private fun items(vararg pairs: Pair<String, String>) =
+        Interpretation(pairs.map { InterpretedItem(it.first, it.second) }, AiSource.ON_DEVICE)
+
+    @Test
+    fun `할 일 하나 - 시간 표현을 읽으면 결과 하나에 검증 통과`() {
+        val e = evaluate(items("치과" to "내일 오후 3시"))
+        assertThat(e.verified).isTrue()
+        assertThat((e.results!!.single() as TimeParseResult.Scheduled).scheduledAt).isEqualTo(at(11, 24, 15))
+    }
+
+    @Test
+    fun `할 일 하나 - 문법 밖의 시간 표현이면 결과 없음에 검증 실패`() {
+        val e = evaluate(items("치과" to "조만간 시간 날 때"))
+        assertThat(e.results).isNull()
+        assertThat(e.verified).isFalse()
+    }
+
+    @Test
+    fun `할 일 하나 - 모델이 시간이 없다고 하면 기본 파서 결과에 맡긴다`() {
+        val e = evaluate(items("우유 사기" to ""))
+        assertThat(e.results).isNull()
+        assertThat(e.verified).isTrue()
+    }
+
+    @Test
+    fun `기본 파서가 시간 힌트를 봤는데 모델이 시간이 없다고 하면 검증 실패`() {
+        val local = TimeParseResult.NeedsFallback("퇴근 후 마트", "퇴근 후")
+        val e = evaluate(items("마트" to ""), local = local)
+        assertThat(e.results).isNull()
+        assertThat(e.verified).isFalse()
+    }
+
+    @Test
+    fun `여러 할 일 - 각각 계산하고 시간 없는 것은 나중에로`() {
+        val e = evaluate(items("치과" to "내일 오후 3시", "장보기" to "내일 퇴근하고", "엄마한테 전화" to ""))
+        assertThat(e.verified).isTrue()
+        val results = e.results!!
+        assertThat(results).hasSize(3)
+        assertThat((results[0] as TimeParseResult.Scheduled).scheduledAt).isEqualTo(at(11, 24, 15))
+        assertThat((results[1] as TimeParseResult.Scheduled).scheduledAt).isEqualTo(at(11, 24, 18))
+        assertThat((results[1] as TimeParseResult.Scheduled).title).isEqualTo("장보기")
+        assertThat(results[2]).isEqualTo(TimeParseResult.Buffered("엄마한테 전화"))
+    }
+
+    @Test
+    fun `여러 할 일 - 하나라도 문법 밖이면 검증 실패하고 그 항목은 나중에로`() {
+        val e = evaluate(items("치과" to "내일 오후 3시", "장보기" to "언젠가 한가할 때"))
+        assertThat(e.verified).isFalse()
+        assertThat(e.results!![1]).isEqualTo(TimeParseResult.Buffered("장보기"))
+    }
+
+    @Test
+    fun `여러 할 일 - 제목 없는 조각은 버린다`() {
+        val e = evaluate(items("치과" to "내일 오후 3시", "" to "내일 오후 5시"))
+        // 남은 것이 하나면 할 일 하나로 다룬다
+        assertThat(e.results).hasSize(1)
+        assertThat((e.results!!.single() as TimeParseResult.Scheduled).title).isEqualTo("치과")
+    }
+
+    @Test
+    fun `할 일 수에는 상한이 있다`() {
+        val many = (1..20).map { "할일$it" to "내일 오후 3시" }.toTypedArray()
+        assertThat(evaluate(items(*many)).results).hasSize(AiScheduleResolver.MAX_ITEMS)
     }
 
     @Test
