@@ -33,6 +33,10 @@ object AnalyticsEvents {
     const val TASK_DELETED = "task_deleted"
     const val TASK_SCHEDULED = "task_scheduled"
     const val BUFFER_REVIEWED = "buffer_reviewed"
+    /** "나중에" 정리 제안을 준비함 / 적용함 / 거절함. 일정 내용은 들어가지 않는다 */
+    const val LATER_PLAN_PREPARED = "later_plan_prepared"
+    const val LATER_PLAN_APPLIED = "later_plan_applied"
+    const val LATER_PLAN_DECLINED = "later_plan_declined"
     const val RECURRING_CREATED = "recurring_created"
     const val RECURRENCE_STOPPED = "recurrence_stopped"
 
@@ -80,6 +84,7 @@ object AnalyticsEvents {
         const val SNOOZE_MINUTES = "snooze_minutes"
         const val WAS_SCHEDULED = "was_scheduled"
         const val BUFFER_COUNT = "buffer_count"
+        const val COUNT = "count"
         const val RECURRENCE_TYPE = "recurrence_type"
         const val IS_AUTO = "is_auto"
         const val ENABLED = "enabled"

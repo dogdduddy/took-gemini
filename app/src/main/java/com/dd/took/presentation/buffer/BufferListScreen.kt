@@ -1,5 +1,9 @@
 package com.dd.took.presentation.buffer
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +74,9 @@ fun BufferListScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    if (uiState.isPreparingSuggestions) {
+                        item(key = "preparing_suggestions") { PreparingSuggestionsRow() }
+                    }
                     items(uiState.tasks, key = { it.id }) { task ->
                         BufferTaskCard(
                             task = task,
@@ -77,6 +84,9 @@ fun BufferListScreen(
                             onTomorrow = { viewModel.scheduleTomorrow10(task) },
                             onWeekend = { viewModel.scheduleWeekend(task) },
                             onDelete = { viewModel.deleteTask(task) },
+                            suggestion = uiState.suggestions[task.id],
+                            onApplySuggestion = { viewModel.applySuggestion(task.id) },
+                            onDeclineSuggestion = { viewModel.declineSuggestion(task.id) },
                         )
                     }
                 }
@@ -126,5 +136,27 @@ private fun EmptyBufferPreview() {
         Surface {
             EmptyBufferView(modifier = Modifier.fillMaxSize())
         }
+    }
+}
+
+/** 제안을 준비하는 동안 목록 위에 보이는 한 줄 */
+@Composable
+private fun PreparingSuggestionsRow() {
+    val colors = LocalTookColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+    ) {
+        CircularProgressIndicator(
+            color = colors.accent,
+            strokeWidth = 1.5.dp,
+            modifier = Modifier.size(12.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = tr("언제 하면 좋을지 Gemini가 살펴보는 중", "Gemini is working out good times"),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.accentDark,
+        )
     }
 }

@@ -1,5 +1,13 @@
 package com.dd.took.presentation.buffer.components
 
+import com.dd.took.util.RelativeDateFormatter
+import com.dd.took.domain.later.LaterSuggestion
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +39,57 @@ import com.dd.took.presentation.common.theme.TookTheme
 import com.dd.took.util.toDisplayDateTime
 import com.dd.took.util.tr
 
+/** AI가 준비해 둔 시간 제안: 언제, 왜, 그리고 적용할지 말지 */
+@Composable
+private fun LaterSuggestionBox(
+    suggestion: LaterSuggestion,
+    onApply: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    val colors = LocalTookColors.current
+    Surface(
+        color = colors.accentLight,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = tr(
+                        "${RelativeDateFormatter.format(suggestion.scheduledAt)}에 할까요?",
+                        "How about ${RelativeDateFormatter.format(suggestion.scheduledAt)}?",
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.accentDark,
+                )
+            }
+            if (suggestion.reason.isNotBlank()) {
+                Text(
+                    text = suggestion.reason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSec,
+                    modifier = Modifier.padding(top = 2.dp, end = 8.dp),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onDecline) {
+                    Text(tr("괜찮아요", "No thanks"), color = colors.textMuted)
+                }
+                TextButton(onClick = onApply) {
+                    Text(tr("이때로 등록", "Schedule it"), color = colors.accentDark)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun BufferTaskCard(
     task: Task,
@@ -39,6 +98,9 @@ fun BufferTaskCard(
     onWeekend: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    suggestion: LaterSuggestion? = null,
+    onApplySuggestion: () -> Unit = {},
+    onDeclineSuggestion: () -> Unit = {},
 ) {
     val colors = LocalTookColors.current
 
@@ -63,6 +125,14 @@ fun BufferTaskCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.textMuted,
             )
+            if (suggestion != null) {
+                Spacer(Modifier.height(10.dp))
+                LaterSuggestionBox(
+                    suggestion = suggestion,
+                    onApply = onApplySuggestion,
+                    onDecline = onDeclineSuggestion,
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -224,7 +224,8 @@ object NotificationHelper {
         )
     }
 
-    fun showNightReviewNotification(context: Context, bufferCount: Int) {
+    /** @param suggestionCount 미리 준비해 둔 정리 제안 수. 있으면 알림에서 알려 준다 */
+    fun showNightReviewNotification(context: Context, bufferCount: Int, suggestionCount: Int = 0) {
         val openIntent = Intent(context, MainActivity::class.java).apply {
             putExtra("start_screen", "buffer")
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -237,7 +238,16 @@ object NotificationHelper {
         val notification = NotificationCompat.Builder(context, CHANNEL_REVIEW)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(tr("나중에 ${bufferCount}개 항목이 있어요", "Items in Later: ${bufferCount}"))
-            .setContentText(tr("탭하여 확인하세요", "Tap to check"))
+            .setContentText(
+                if (suggestionCount > 0) {
+                    tr(
+                        "언제 하면 좋을지 ${suggestionCount}개 제안을 준비했어요. 탭하여 확인하세요",
+                        "${suggestionCount} time suggestions are ready. Tap to check",
+                    )
+                } else {
+                    tr("탭하여 확인하세요", "Tap to check")
+                },
+            )
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

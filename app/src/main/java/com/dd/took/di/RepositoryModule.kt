@@ -1,5 +1,7 @@
 package com.dd.took.di
 
+import com.dd.took.data.repository.LaterPlanRepositoryImpl
+import com.dd.took.domain.later.LaterPlanRepository
 import com.dd.took.data.ai.FirebaseScheduleInterpreter
 import com.dd.took.data.analytics.FirebaseAnalyticsLogger
 import com.dd.took.data.repository.FirestoreParserAnalyticsRepositoryImpl
@@ -53,6 +55,10 @@ abstract class RepositoryModule {
     abstract fun bindPlusSubscriptionRepository(
         impl: PlusSubscriptionRepositoryImpl,
     ): PlusSubscriptionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLaterPlanRepository(impl: LaterPlanRepositoryImpl): LaterPlanRepository
 
     @Binds
     @Singleton

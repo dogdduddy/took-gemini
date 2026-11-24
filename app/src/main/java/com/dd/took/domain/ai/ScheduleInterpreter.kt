@@ -1,5 +1,8 @@
 package com.dd.took.domain.ai
 
+import com.dd.took.domain.later.LaterPlanItem
+import com.dd.took.domain.later.LaterPlanRequest
+
 /** AI 해석이 어디서 실행됐는지 */
 enum class AiSource { ON_DEVICE, CLOUD }
 
@@ -54,4 +57,12 @@ interface ScheduleInterpreter {
      * 클라우드 AI가 꺼져 있거나, 이미지에 일정이 없거나, 실패하면 null
      */
     suspend fun interpretImage(image: ByteArray, mimeType: String): MediaInterpretation?
+
+    /**
+     * "나중에"에 쌓인 일정들을 언제 하면 좋을지 제안받는다.
+     * 여러 일정과 과거 기록을 함께 보고 판단해야 해서 클라우드 모델을 먼저 쓴다.
+     * 화면이 떠 있을 때는 오프라인이면 온디바이스 모델로 넘어가고, 백그라운드에서는 클라우드만 쓴다.
+     * 쓸 수 있는 모델이 없거나 실패하면 null
+     */
+    suspend fun planLater(request: LaterPlanRequest, inForeground: Boolean): List<LaterPlanItem>? = null
 }

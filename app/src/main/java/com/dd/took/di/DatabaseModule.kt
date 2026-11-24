@@ -1,5 +1,6 @@
 package com.dd.took.di
 
+import com.dd.took.data.local.dao.LaterSuggestionDao
 import android.content.Context
 import androidx.room.Room
 import androidx.room.migration.Migration
@@ -75,6 +76,17 @@ private val MIGRATION_5_6 = object : Migration(5, 6) {
     }
 }
 
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // "나중에" 정리 제안. Room이 만드는 테이블 정의와 똑같아야 한다
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `later_suggestions` (`task_id` INTEGER NOT NULL, " +
+                "`time_expression` TEXT NOT NULL, `scheduled_at` INTEGER NOT NULL, `reason` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`task_id`))",
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -87,7 +99,9 @@ object DatabaseModule {
             TookDatabase::class.java,
             "took.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+            )
             .build()
 
     @Provides
@@ -98,4 +112,7 @@ object DatabaseModule {
 
     @Provides
     fun providePlusDao(db: TookDatabase): PlusDao = db.plusDao()
+
+    @Provides
+    fun provideLaterSuggestionDao(db: TookDatabase): LaterSuggestionDao = db.laterSuggestionDao()
 }

@@ -1,5 +1,7 @@
 package com.dd.took.data.local
 
+import com.dd.took.data.local.dao.LaterSuggestionDao
+import com.dd.took.data.local.entity.LaterSuggestionEntity
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -18,8 +20,9 @@ import com.dd.took.data.local.entity.TaskEntity
         LogEntity::class,
         DailyPremiumPreviewUsageEntity::class,
         PlusUsageStatsEntity::class,
+        LaterSuggestionEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -27,4 +30,5 @@ abstract class TookDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun logDao(): LogDao
     abstract fun plusDao(): PlusDao
+    abstract fun laterSuggestionDao(): LaterSuggestionDao
 }

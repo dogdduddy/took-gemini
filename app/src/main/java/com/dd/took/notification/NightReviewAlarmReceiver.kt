@@ -22,13 +22,19 @@ class NightReviewAlarmReceiver : BroadcastReceiver() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == NightReviewScheduler.ACTION_PREPARE) {
+            // 알림 15분 전: "나중에" 정리 제안을 백그라운드에서 미리 준비한다
+            LaterPlanWorker.enqueue(context)
+            return
+        }
         val pendingResult = goAsync()
 
         scope.launch {
             try {
                 val bufferCount = database.taskDao().getBufferedCount()
                 if (bufferCount > 0) {
-                    NotificationHelper.showNightReviewNotification(context, bufferCount)
+                    val suggestionCount = database.laterSuggestionDao().pendingCountForLater()
+                    NotificationHelper.showNightReviewNotification(context, bufferCount, suggestionCount)
                 }
 
                 val settings = userPreferences.settings.first()

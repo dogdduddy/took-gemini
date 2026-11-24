@@ -329,9 +329,11 @@ fun SettingsScreen(
                 label = tr("클라우드 AI 사용", "Use cloud AI"),
                 description = tr(
                     "기기 안의 AI(Gemini Nano)를 쓸 수 없거나 그 답이 확인을 통과하지 못했을 때 입력한 문장을 Google의 Gemini로 보내 해석합니다. " +
+                        "밤마다 '나중에' 정리 제안을 준비할 때는 그 일정들의 제목과 비슷한 과거 일정 몇 개도 보냅니다. " +
                         "캘린더 일정과 생활 패턴은 보내지 않고 기기 안에서만 계산합니다. " +
                         "끄면 기기 안의 AI와 기본 파서만 씁니다.",
                     "When on-device AI (Gemini Nano) is unavailable, or its answer fails the on-device check, the sentence you type is sent to Google's Gemini for interpretation. " +
+                        "When preparing the nightly suggestions for Later, the titles of those tasks and a few similar past tasks are sent too. " +
                         "Your calendar and daily routine are never sent and are computed only on your device. " +
                         "When off, only on-device AI and the basic parser are used.",
                 ),

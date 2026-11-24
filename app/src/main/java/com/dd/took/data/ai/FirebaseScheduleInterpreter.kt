@@ -10,6 +10,8 @@ import com.dd.took.domain.ai.InterpretedItem
 import com.dd.took.domain.ai.Interpretation
 import com.dd.took.domain.ai.OnDeviceState
 import com.dd.took.domain.ai.ScheduleInterpreter
+import com.dd.took.domain.later.LaterPlanItem
+import com.dd.took.domain.later.LaterPlanRequest
 import com.dd.took.domain.ai.MediaInterpretation
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -57,7 +59,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
 
     private val mutex = Mutex()
     private var choice: OnDeviceChoice? = null
-    private val models = ConcurrentHashMap<Pair<OnDeviceModelOption?, Boolean>, GenerativeModel>()
+    private val models = ConcurrentHashMap<Pair<OnDeviceModelOption?, InferenceMode>, GenerativeModel>()
     @Volatile private var downloadStarted = false
 
     private val _status = MutableStateFlow(AiStatus())
@@ -69,7 +71,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
             runCatching {
                 val current = mutex.withLock { chooseOnDevice(force = true) }
                 if (current.state == OnDeviceState.AVAILABLE) {
-                    model(current.option, cloudAllowed = false).onDeviceExtension?.warmUp()
+                    current.option?.let { onDeviceModel(it).onDeviceExtension?.warmUp() }
                 }
             }.onFailure { Log.w(TAG, "prepare failed", it) }
         }
@@ -82,14 +84,14 @@ class FirebaseScheduleInterpreter @Inject constructor(
         when (route) {
             InferenceRoute.CLOUD_ONLY -> {
                 if (!cloudAllowed) return null
-                generativeModel = model(option = null, cloudAllowed = true)
+                generativeModel = cloudModel()
                 modelLabel = "cloud only"
             }
             InferenceRoute.HYBRID -> {
                 val current = mutex.withLock { chooseOnDevice(force = false) }
                 val onDeviceReady = current.state == OnDeviceState.AVAILABLE
                 if (!onDeviceReady && !cloudAllowed) return null
-                generativeModel = model(current.option, cloudAllowed)
+                generativeModel = hybridModel(current.option, cloudAllowed)
                 modelLabel = current.modelName ?: "cloud"
             }
         }
@@ -123,7 +125,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
                 text(SchedulePrompt.buildForAudio())
             }
             // 온디바이스 모델은 음성 입력을 받지 못한다. 음성은 항상 클라우드 모델이 처리한다.
-            val intent = model(option = null, cloudAllowed = true)
+            val intent = cloudModel()
                 .generateObject(VoiceScheduleIntent.firebaseAISchema(), request)
                 .getObject() ?: return null
             if (intent.transcript.isBlank() && intent.items.isEmpty()) return null
@@ -146,7 +148,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
                 inlineData(image, mimeType)
                 text(SchedulePrompt.buildForImage())
             }
-            val intent = model(option = null, cloudAllowed = true)
+            val intent = cloudModel()
                 .generateObject(ImageScheduleIntent.firebaseAISchema(), request)
                 .getObject() ?: return null
             if (intent.items.isEmpty()) return null
@@ -162,13 +164,37 @@ class FirebaseScheduleInterpreter @Inject constructor(
         }
     }
 
-    private fun model(option: OnDeviceModelOption?, cloudAllowed: Boolean): GenerativeModel =
-        models.getOrPut(option to cloudAllowed) {
-            val mode = when {
-                option == null -> InferenceMode.ONLY_IN_CLOUD
-                cloudAllowed -> InferenceMode.PREFER_ON_DEVICE
-                else -> InferenceMode.ONLY_ON_DEVICE
-            }
+    override suspend fun planLater(request: LaterPlanRequest, inForeground: Boolean): List<LaterPlanItem>? {
+        val cloudAllowed = userPreferences.settings.first().cloudAiEnabled
+        // 온디바이스 추론은 포그라운드에서만 된다. 백그라운드(밤에 미리 준비)에서는 클라우드만 쓴다.
+        val onDevice = if (inForeground) {
+            mutex.withLock { chooseOnDevice(force = false) }.takeIf { it.state == OnDeviceState.AVAILABLE }
+        } else {
+            null
+        }
+        val generativeModel = when {
+            // 여러 일정과 과거 기록을 함께 봐야 해서 클라우드를 먼저 쓰고, 오프라인이면 온디바이스로 넘어간다
+            cloudAllowed && onDevice != null -> model(onDevice.option, InferenceMode.PREFER_IN_CLOUD)
+            cloudAllowed -> model(option = null, mode = InferenceMode.ONLY_IN_CLOUD)
+            onDevice != null -> model(onDevice.option, InferenceMode.ONLY_ON_DEVICE)
+            else -> return null
+        }
+        return try {
+            val response = generativeModel
+                .generateObject(LaterPlanIntent.firebaseAISchema(), LaterPlanPrompt.build(request))
+            Log.i(TAG, "later plan by ${response.response.inferenceSource}")
+            response.getObject()?.suggestions?.map { LaterPlanItem(it.taskNumber, it.timeExpression, it.reason) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "planLater failed: ${e.javaClass.simpleName}: ${e.message}")
+            null
+        }
+    }
+
+    /** [option]이 null이면 온디바이스 모델 범주를 지정하지 않는다 (클라우드 전용 호출) */
+    private fun model(option: OnDeviceModelOption?, mode: InferenceMode): GenerativeModel =
+        models.getOrPut(option to mode) {
             Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
                 modelName = HybridAiConfig.CLOUD_TEXT_MODEL,
                 onDeviceConfig = if (option != null) {
@@ -178,6 +204,20 @@ class FirebaseScheduleInterpreter @Inject constructor(
                 },
             )
         }
+
+    /** 일정 해석용: 온디바이스 우선. 온디바이스 모델이 없으면 클라우드만, 클라우드가 꺼져 있으면 온디바이스만 */
+    private fun hybridModel(option: OnDeviceModelOption?, cloudAllowed: Boolean): GenerativeModel = model(
+        option,
+        when {
+            option == null -> InferenceMode.ONLY_IN_CLOUD
+            cloudAllowed -> InferenceMode.PREFER_ON_DEVICE
+            else -> InferenceMode.ONLY_ON_DEVICE
+        },
+    )
+
+    private fun cloudModel(): GenerativeModel = model(option = null, mode = InferenceMode.ONLY_IN_CLOUD)
+
+    private fun onDeviceModel(option: OnDeviceModelOption): GenerativeModel = model(option, InferenceMode.ONLY_ON_DEVICE)
 
     /**
      * 쓸 온디바이스 모델 범주를 고른다. 빠른 미리보기 모델(Nano 4 Fast) → 미리보기 모델(Nano 4) → 정식 모델 순.
@@ -196,7 +236,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
         var downloading: OnDeviceModelOption? = null
         var available: OnDeviceChoice? = null
         for (option in ON_DEVICE_PREFERENCE) {
-            val extension = runCatching { model(option, cloudAllowed = false).onDeviceExtension }.getOrNull() ?: continue
+            val extension = runCatching { onDeviceModel(option).onDeviceExtension }.getOrNull() ?: continue
             when (runCatching { extension.checkStatus() }.getOrNull()) {
                 OnDeviceModelStatus.AVAILABLE -> {
                     val name = runCatching { extension.getModelName() }.getOrNull()
@@ -228,7 +268,7 @@ class FirebaseScheduleInterpreter @Inject constructor(
         downloadStarted = true
         appScope.launch {
             runCatching {
-                model(option, cloudAllowed = false).onDeviceExtension?.download()?.collect { }
+                onDeviceModel(option).onDeviceExtension?.download()?.collect { }
             }.onFailure { Log.w(TAG, "on-device model download failed", it) }
             downloadStarted = false
         }
