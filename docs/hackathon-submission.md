@@ -26,9 +26,11 @@ For this hackathon we added three ways to capture, all through Firebase AI Logic
 
 ## The problem
 
-Capture has to be faster than forgetting. The existing app does this with a Korean rule-based parser, and from its opt-in logs we know where it breaks: people do not type in the parser's grammar. They write "tmrw", mix languages, or stack a day on a routine ("tomorrow after work"), and the note silently lands in "Later" or, worse, at the wrong time.
+Capture has to be faster than forgetting. The existing app does this with a Korean rule-based parser, which has two limits.
 
-**TODO:** add the measured numbers from the opt-in Firestore logs, for example "N% of notes with a time expression fell back to Later" and how many of a sample the AI path now schedules correctly. Do not paste real user sentences.
+It reads one grammar in one language. A note such as "tmrw 3pm dentist" gets no time, and some everyday Korean phrases, such as a day stacked on a routine ("내일 퇴근 후 장보기"), are read wrong.
+
+And it can only read a time the user wrote. In the published app's opt-in logs from June 3 to November 11, 2026, 225 of 569 notes, about 40%, got no time and went to "Later". A keyword check found a time word in only 4 of those 225: people wrote down what to do, not when. That is what the time suggestions for "Later" items are for.
 
 A cloud LLM alone would fix the language problem but it sends every private note off the phone, costs money per note, and stops working in the subway. That is the gap hybrid inference fills.
 
