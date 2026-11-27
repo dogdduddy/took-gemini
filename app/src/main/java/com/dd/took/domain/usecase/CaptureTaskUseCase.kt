@@ -301,11 +301,12 @@ class CaptureTaskUseCase @Inject constructor(
         // AI 해석이 기본이다. 기본 파서가 이미 일정을 만들었으면 짧게만 기다려 즉시성을 지키고,
         // 못 만들었으면 더 기다린다. AI가 일정을 만들지 못하면 기본 파서 결과를 쓴다.
         // 한 번에 여러 할 일을 적은 것 같으면 기본 파서는 첫 번째만 읽으므로 AI를 끝까지 기다린다.
-        val aiTimeoutMs = if (parseResult is TimeParseResult.Scheduled && !looksLikeSeveralTasks(trimmed)) {
-            AI_COMMIT_TIMEOUT_WHEN_PARSED_MS
-        } else {
-            AI_COMMIT_TIMEOUT_MS
-        }
+        val aiTimeoutMs = aiCommitTimeoutMs(
+            scheduledByParser = parseResult is TimeParseResult.Scheduled,
+            severalTasks = looksLikeSeveralTasks(trimmed),
+            input = trimmed,
+            inForeground = inForeground,
+        )
         val localResult = parseResult
         val ai = withTimeoutOrNull(aiTimeoutMs) {
             aiCapturePipeline.run(trimmed, localResult, segmentResolver, calendarResolver, inForeground)
@@ -611,8 +612,9 @@ class CaptureTaskUseCase @Inject constructor(
         return result
     }
 
-    private companion object {
-        val SEVERAL_TASKS_HINT = Regex("""[,\n]|\s그리고\s|\sand\s""")
+    internal companion object {
+        private val SEVERAL_TASKS_HINT = Regex("""[,\n]|\s그리고\s|\sand\s""")
+        private val HANGUL = Regex("[가-힣ㄱ-ㅎㅏ-ㅣ]")
 
         /** 입력이 멈춘 뒤 미리보기를 AI로 다시 해석할 때 */
         const val AI_PREVIEW_TIMEOUT_MS = 8_000L
@@ -620,6 +622,26 @@ class CaptureTaskUseCase @Inject constructor(
         const val AI_COMMIT_TIMEOUT_MS = 5_000L
         /** 저장 시, 기본 파서가 이미 일정을 만들었을 때 */
         const val AI_COMMIT_TIMEOUT_WHEN_PARSED_MS = 1_500L
+        /** 저장 시, 한글이 없어 기본 파서가 읽지 못하는 입력일 때. AI가 유일한 해석기다 */
+        const val AI_COMMIT_TIMEOUT_UNREADABLE_MS = 10_000L
+
+        /**
+         * 저장할 때 AI 해석을 얼마나 기다릴지.
+         *
+         * 기본 파서는 한국어만 읽는다. 한글이 없는 입력("dentist tomorrow 3pm")은 AI가 답하지 못하면
+         * 시간 없이 "나중에"로 간다. 설치 직후 첫 호출이나 느린 네트워크에서 그렇게 되지 않도록 더 기다린다.
+         * 상단 알림바 입력(백그라운드)은 브로드캐스트 처리 시간 제한이 있어 늘리지 않는다.
+         */
+        fun aiCommitTimeoutMs(
+            scheduledByParser: Boolean,
+            severalTasks: Boolean,
+            input: String,
+            inForeground: Boolean,
+        ): Long = when {
+            scheduledByParser && !severalTasks -> AI_COMMIT_TIMEOUT_WHEN_PARSED_MS
+            inForeground && !HANGUL.containsMatchIn(input) -> AI_COMMIT_TIMEOUT_UNREADABLE_MS
+            else -> AI_COMMIT_TIMEOUT_MS
+        }
     }
 
     /** 하위 호환: 기존 invoke()는 commit으로 위임 */
