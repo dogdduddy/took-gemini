@@ -98,7 +98,8 @@ class ShareCaptureViewModel @Inject constructor(
     private fun loadAsJpeg(uri: Uri): ByteArray? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        // 크기만 잴 때 decodeStream은 성공해도 null을 돌려준다. 읽혔는지는 아래 outWidth/outHeight로 판단한다
+        (resolver.openInputStream(uri) ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         var sample = 1
