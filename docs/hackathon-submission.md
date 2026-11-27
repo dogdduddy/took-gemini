@@ -50,7 +50,7 @@ A cloud LLM alone would fix the language problem but it sends every private note
 
 **A division of labour that the platform dictates.** On-device models take text and a single image but not audio. So text is Nano's job, and voice goes to cloud Gemini, which transcribes and interprets the recording in one call. Screenshots also go to the cloud in this build.
 
-**Three tiers, not two.** If there is no on-device model and no network, or the model is slow, the rule-based parser's result is used. Capture never blocks on AI: with a parsed result in hand the app waits at most 1.5 seconds for the model.
+**Three tiers, not two.** If there is no on-device model and no network, or the model is slow, the rule-based parser's result is used. Capture never blocks on AI: with a parsed result in hand the app waits at most 1.5 seconds for the model. A note the Korean parser cannot read at all, such as one written in English, waits up to 10 seconds, because the model is its only reader.
 
 **Model management.** At startup the app checks which on-device model category the phone supports (Nano 4 Fast, Nano 4, then the stable model), starts the download if one is available, and warms the model up.
 
@@ -107,11 +107,56 @@ To build from source, see "Run it" in the README.
 
 This is a hackathon build, separate from the Play Store version. With "Use cloud AI" on (the default in this build), notes typed on phones without an on-device model, voice recordings and shared images are sent to Google's Gemini API through Firebase AI Logic. Calendar events and daily-routine settings are never sent. The app's published privacy policy describes the Play Store version and has not been updated for these features.
 
-## Video checklist
+## Video
 
-- 3 minutes or less, public on YouTube, English or English subtitles
-- Two phones side by side with the same note: Galaxy S26 showing "Gemini Nano · interpreted on device", Galaxy S23 showing "Gemini"
-- Airplane mode on the S26 to show the on-device path still working
-- Voice from the notification shade, and a shared screenshot
-- A before/after of a phrase the old parser gets wrong, such as "내일 퇴근 후 장보기"
-- Say on screen that this is a hackathon build and the privacy policy has not been updated for it
+Storyline: the same note on two devices. The film is built in a separate HyperFrames project and is not part of this repository.
+
+1. The same note, `dentist tomorrow 3pm`, typed on a phone with Gemini Nano and on a device without it. The preview shows which model answered
+2. Airplane mode on the Nano phone: the note is still interpreted
+3. Diagram: the model rewrites, the parser on the phone computes and checks, and a failed check goes to the cloud
+4. Voice from the notification, a shared screenshot, one note split into several tasks
+5. 225 of 569 logged notes had no time, so Took suggests a time for "Later" items
+6. What was built in the submission period, and the line that this is a hackathon build whose privacy policy is not updated
+
+Requirements: 3 minutes or less, public on YouTube, English on screen.
+
+**TODO:** the YouTube link.
+
+### YouTube title and description (draft)
+
+Title: Took: one line in, a reminder out | #BuildHybridAI 2026
+
+Description:
+
+Took is a quick-capture to-do app for Android. Type, say or share one line and it becomes a reminder.
+
+This build adds hybrid inference with Firebase AI Logic. Gemini Nano reads the note on the phone. Gemini in the cloud covers phones without an on-device model, voice and screenshots. The model never computes a date: it rewrites the note into a time phrase, and a parser on the phone turns that phrase into a time and checks the answer.
+
+Source code and test APK: https://github.com/dogdduddy/took-gemini
+
+This is a hackathon build. The published app's privacy policy does not cover these features yet.
+The app screens are screen recordings of the test build. Music was generated with MusicGen.
+
+## GitHub Release notes (draft)
+
+Title: Hackathon test build (1.0.10-dev)
+
+Test build for the #BuildHybridAI 2026 judges. It is the debug variant (`com.dd.took.dev`, shown as "Took.dev") and installs next to the Play Store version.
+
+Cloud calls work without setup: the build carries an App Check debug token that is registered for this test project, as the hackathon rules allow.
+
+Install
+
+1. Download the APK below and open it. Allow installs from your browser or file manager if Android asks.
+2. Open Took.dev, agree to the privacy policy and allow notifications.
+
+Try
+
+1. Type `dentist tomorrow 3pm` and pause. The preview changes to tomorrow 3:00 PM and names the model that read it.
+2. Tap the microphone and say "call mom after work".
+3. From any app, share a screenshot that shows a date to "Add to Took".
+4. Type `pick up the cake tomorrow 6pm, call the bank monday 10am, buy candles`. The preview splits it into three tasks.
+
+On-device inference needs a phone supported by the ML Kit Prompt API. Every other phone uses cloud Gemini, and the preview label says so. Set the phone's language to English to see the English UI.
+
+**TODO:** the APK's SHA-256, taken from the file that is uploaded.
