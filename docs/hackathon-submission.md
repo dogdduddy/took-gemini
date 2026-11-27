@@ -44,6 +44,8 @@ A cloud LLM alone would fix the language problem but it sends every private note
 - Dates are deterministic and unit-tested instead of being left to a small model's arithmetic.
 - English input works through the same grammar, without writing a second parser.
 
+**The on-device answer is checked, not trusted.** `PREFER_ON_DEVICE` falls back to the cloud only when the phone has no on-device model. We added a second trigger: the parser on the device validates what Nano returned, and the note goes to cloud Gemini only when that check fails. The preview then reads "Gemini Nano → Gemini".
+
 **A division of labour that the platform dictates.** On-device models take text and a single image but not audio. So text is Nano's job, and voice goes to cloud Gemini, which transcribes and interprets the recording in one call. Screenshots also go to the cloud in this build.
 
 **Three tiers, not two.** If there is no on-device model and no network, or the model is slow, the rule-based parser's result is used. Capture never blocks on AI: with a parsed result in hand the app waits at most 1.5 seconds for the model.
@@ -61,14 +63,18 @@ Took was published on Google Play before the submission period. The AI features 
 ## What we built during the submission period
 
 - Firebase AI Logic hybrid inference for text notes, including on-device model selection, download and warm-up
-- The "model rewrites, parser computes" pipeline, with fixes for phrases the parser alone gets wrong
+- The "model rewrites, parser computes" pipeline, with fixes for phrases the parser alone gets wrong, and the parser-based check that escalates to the cloud only when the on-device answer is wrong
+- Splitting one note, recording or screenshot into several tasks
+- Time suggestions for "Later" items, based on how similar past tasks went
 - Voice capture from the notification and from the app
 - Share-to-Took for screenshots and text
 - AI status and a cloud on/off switch in Settings, and the source label in the preview
 - English UI and English input
 - The build toolchain upgrades the Firebase AI Logic SDK needs
 
-Commits dated November 20, 2026 are earlier maintenance work on the published app and are not part of these features.
+Commits dated November 20, 2026 are maintenance work on the published app and are not part of these features.
+
+The repository's history was imported from the author's private development repository. Commit dates and messages are unchanged; build outputs committed by mistake, an old signing password that is no longer in use, and the donation screen's payment links were removed.
 
 ## Value
 
@@ -85,7 +91,7 @@ Commits dated November 20, 2026 are earlier maintenance work on the published ap
 
 ## Testing instructions
 
-**TODO:** link to the test APK (GitHub Releases) and decide how judges' devices pass App Check (a pre-registered debug token in the test build, as the rules allow).
+**TODO:** link to the test APK on this repository's GitHub Releases page. The test build carries a pre-registered App Check debug token, as the rules allow, so cloud calls work on any device without setup.
 
 1. Install the APK. It installs next to the Play Store version.
 2. Set the phone's language to English to see the English UI.
@@ -107,4 +113,3 @@ This is a hackathon build, separate from the Play Store version. With "Use cloud
 - Voice from the notification shade, and a shared screenshot
 - A before/after of a phrase the old parser gets wrong, such as "내일 퇴근 후 장보기"
 - Say on screen that this is a hackathon build and the privacy policy has not been updated for it
-- Do not show the donation screen (third-party logos)
