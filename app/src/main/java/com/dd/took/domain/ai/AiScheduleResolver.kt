@@ -9,6 +9,7 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
@@ -23,6 +24,8 @@ object AiScheduleResolver {
     private val HOURS_AND_MINUTES_LATER = Regex("""(\d+)\s*시간\s*(\d+)\s*분\s*(?:뒤|후)""")
     private val DAYS_LATER = Regex("""(\d+)\s*일\s*(?:뒤|후)""")
     private val WEEKS_LATER = Regex("""(\d+|일)\s*주일?\s*(?:뒤|후)""")
+    private val NEXT_WEEK_WEEKDAY = Regex("""다음\s*주\s*([월화수목금토일])요일""")
+    private const val WEEKDAYS = "월화수목금토일"
 
     /** 한 번에 등록하는 할 일 수의 상한. 모델이 지나치게 잘게 나누는 것을 막는다 */
     internal const val MAX_ITEMS = 8
@@ -141,6 +144,12 @@ object AiScheduleResolver {
             }
             // "3일 뒤" → 날짜
             .replace(DAYS_LATER) { m -> dateAfter(m.groupValues[1].toInt()) }
+            // "다음주 월요일" → 날짜. 파서는 오늘보다 앞선 요일이면 한 주 더 뒤로 계산한다 (수요일에 "다음주 월요일" → 12일 뒤).
+            // 주는 월요일에 시작한다: 다음 주 월요일을 구하고 거기서 요일만큼 더한다
+            .replace(NEXT_WEEK_WEEKDAY) { m ->
+                val daysToNextMonday = 8 - today.dayOfWeek.isoDayNumber
+                dateAfter(daysToNextMonday + WEEKDAYS.indexOf(m.groupValues[1]))
+            }
             .replace("정오", "오후 12시")
             .replace("자정", "0시 0분")
     }

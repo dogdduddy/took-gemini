@@ -18,6 +18,8 @@ object SchedulePrompt {
         Example("내일 퇴근하고 나서 장보기", "장보기", "내일 퇴근하고"),
         Example("call mom after work", "call mom", "퇴근하고"),
         Example("금욜 저녁쯤 엄마한테 전화", "엄마한테 전화", "이번주 금요일 저녁"),
+        Example("team sync monday 9am", "team sync", "이번주 월요일 오전 9시"),
+        Example("review the draft next tuesday", "review the draft", "다음주 화요일"),
         Example("gym every mon wed fri at 7am", "gym", "매주 월,수,금 오전 7시"),
         Example("회의 끝나면 회의록 정리해야 함", "회의록 정리", "회의 끝나고"),
         Example("send the report before the standup", "send the report", "standup 전에"),
@@ -61,6 +63,7 @@ object SchedulePrompt {
         - Time range: 오후 2시부터 4시까지
 
         A Day or Repeating form may come before a Clock time, Part of day or Daily routine form, like 내일 오후 3시 or 매주 금요일 퇴근하고.
+        A weekday on its own (monday, on friday, 금요일) is 이번주 and that weekday. Write 다음주 only when the note says next or 다음주.
         Do not calculate calendar dates yourself. Do not add a time the note does not state.
 
         Examples
