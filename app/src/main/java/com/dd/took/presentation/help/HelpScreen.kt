@@ -77,7 +77,6 @@ private val sections = listOf(
     SectionDef("widget", "📱", tr("위젯을 추가하면 뭐가 좋나요?", "Why add the widget?")),
     // 기타
     SectionDef("anon_data", "🔐", tr("익명 데이터 수집은 뭔가요?", "What is Anonymous data collection?")),
-    SectionDef("donation", "☕", tr("후원하면 뭔가 혜택이 있나요?", "Do I get anything for donating?")),
 )
 
 // ─── 메인 화면 ───────────────────────────────────────────────────────────────
@@ -258,7 +257,6 @@ private fun SectionContent(id: String, context: Context) {
         "refund" -> RefundContent()
         // 기타
         "anon_data" -> AnonDataContent()
-        "donation" -> DonationContent()
     }
 }
 
@@ -618,17 +616,6 @@ private fun AnonDataContent() {
     Spacer(Modifier.height(last_spacing))
     // 실제 설정 경로: 설정 > 사용 패턴 수집 > 익명 데이터 수집
     BodyText(tr("언제든 **설정 → 사용 패턴 수집 → 익명 데이터 수집** 에서 끌 수 있어요.", "You can turn it off anytime in **Settings → Usage data → Anonymous data collection**."))
-}
-
-// ─── 섹션: 후원 ────────────────────────────────────────────────────────────────
-
-@Composable
-private fun DonationContent() {
-    BodyText(tr("아니요. Took의 모든 기능은 영구 무료예요.", "No. Every Took feature is free forever."))
-    Spacer(Modifier.height(default_spacing))
-    BodyText(tr("후원은 순수하게 개발자를 응원하는 거예요. 덕분에 서버비·개발 동기를 얻어요. 고맙습니다 :)", "A donation is purely a way to cheer on the developer. It helps cover server costs and keeps development going. Thank you :)"))
-    Spacer(Modifier.height(default_spacing))
-    BodyText(tr("후원하고 싶다면 **설정 → 개발자에게 커피 한 잔**에서 토스 또는 카카오페이로 보낼 수 있어요.", "If you'd like to donate, you can send it via Toss or KakaoPay in **Settings → Buy the developer a coffee**."))
 }
 
 // ─── 공통 헬퍼 Composable ─────────────────────────────────────────────────────

@@ -52,10 +52,6 @@ object AnalyticsEvents {
     const val FAQ_TOGGLED = "faq_toggled"
     const val FAQ_CONTACT_CLICKED = "faq_contact_clicked"
 
-    // 후원
-    const val DONATION_SHEET_OPENED = "donation_sheet_opened"
-    const val DONATION_CLICKED = "donation_clicked"
-
     // 화면 조회 (Firebase 예약 이벤트 이름과 동일)
     const val SCREEN_VIEW = "screen_view"
 
@@ -95,7 +91,6 @@ object AnalyticsEvents {
         const val CONNECTED = "connected"
         const val FAQ_ID = "faq_id"
         const val FAQ_TITLE = "faq_title"
-        const val METHOD = "method"
         const val TYPE = "type"
         const val GRANTED = "granted"
         const val LOG_OPT_IN = "log_opt_in"
@@ -128,10 +123,5 @@ object AnalyticsEvents {
         const val NOTIFICATION = "notification"
         const val CALENDAR = "calendar"
         const val EXACT_ALARM = "exact_alarm"
-    }
-
-    object DonationMethod {
-        const val TOSS = "toss"
-        const val KAKAO_PAY = "kakao_pay"
     }
 }

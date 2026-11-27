@@ -307,17 +307,6 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
-    fun onDonationSheetOpened() {
-        analyticsLogger.logEvent(AnalyticsEvents.DONATION_SHEET_OPENED)
-    }
-
-    fun onDonationClicked(method: String) {
-        analyticsLogger.logEvent(
-            AnalyticsEvents.DONATION_CLICKED,
-            mapOf(AnalyticsEvents.Param.METHOD to method),
-        )
-    }
-
     fun showNightReviewPicker() = _uiState.update { it.copy(showNightReviewTimePicker = true) }
     fun hideNightReviewPicker() = _uiState.update { it.copy(showNightReviewTimePicker = false) }
     fun showNagIntervalPicker() = _uiState.update { it.copy(showNagIntervalPicker = true) }

@@ -80,7 +80,6 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.graphics.Color
 import com.dd.took.domain.analytics.AnalyticsEvents
-import com.dd.took.donation.DonationLinks
 import com.dd.took.presentation.common.TimeScrollPicker
 import com.dd.took.presentation.common.theme.LocalTookColors
 import com.dd.took.presentation.common.theme.TookTheme
@@ -98,7 +97,6 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val colors = LocalTookColors.current
-    var showDonationSheet by remember { mutableStateOf(false) }
 
     val calendarSignInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -373,27 +371,12 @@ fun SettingsScreen(
             SettingsRow(
                 label = tr("개인정보 처리방침", "Privacy policy"),
                 value = "",
-                onClick = { openExternalLink(context, Links.PRIVACY_POLICY) },
-            )
-            SettingsRow(
-                label = tr("☕ 개발자에게 커피 한 잔", "☕ Buy the developer a coffee"),
-                value = "",
                 last = true,
-                onClick = {
-                    viewModel.onDonationSheetOpened()
-                    showDonationSheet = true
-                },
+                onClick = { openExternalLink(context, Links.PRIVACY_POLICY) },
             )
         }
 
         Spacer(Modifier.height(32.dp))
-    }
-
-    if (showDonationSheet) {
-        DonationBottomSheet(
-            onDismiss = { showDonationSheet = false },
-            onDonate = viewModel::onDonationClicked,
-        )
     }
 
     // 나이트 리뷰 시간 선택
@@ -800,78 +783,6 @@ private fun SectionHeader(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DonationBottomSheet(
-    onDismiss: () -> Unit,
-    onDonate: (method: String) -> Unit,
-) {
-    val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val colors = LocalTookColors.current
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = tr("개발자에게 커피 한 잔 ☕", "Buy the developer a coffee ☕"),
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.text,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = tr("후원은 순수한 응원이에요. 다만 개발자의 원동력이 됩니다!", "Donations are purely a show of support. They do keep the developer going!"),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textMuted,
-            )
-            Spacer(Modifier.height(8.dp))
-            DonationOptionRow(
-                label = tr("토스로 보내기", "Send with Toss"),
-                onClick = {
-                    onDonate(AnalyticsEvents.DonationMethod.TOSS)
-                    openExternalLink(context, DonationLinks.TOSS)
-                    onDismiss()
-                },
-            )
-            DonationOptionRow(
-                label = tr("카카오페이로 보내기", "Send with KakaoPay"),
-                onClick = {
-                    onDonate(AnalyticsEvents.DonationMethod.KAKAO_PAY)
-                    openExternalLink(context, DonationLinks.KAKAO_PAY)
-                    onDismiss()
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun DonationOptionRow(label: String, onClick: () -> Unit) {
-    val colors = LocalTookColors.current
-    Surface(
-        color = colors.bgMuted,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = colors.text,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-        )
-    }
 }
 
 private fun openExternalLink(context: Context, url: String) {
