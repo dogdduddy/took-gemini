@@ -69,7 +69,7 @@ Requirements: Android Studio with JDK 17 or later, Android SDK 36, and a phone o
    ./gradlew :app:installDebug
    ```
 
-5. Open the app once, then go to **Settings > AI interpretation > App Check debug token** and tap it to copy the token. In the Firebase console, open **App Check > Apps**, open the overflow menu for the app, choose **Manage debug tokens**, and add the token. Cloud calls are rejected until the token is registered.
+5. Open the app once. The App Check debug provider prints this install's debug token to Logcat (filter by `DebugAppCheckProvider`). In the Firebase console, open **App Check > Apps**, open the overflow menu for the app, choose **Manage debug tokens**, and add the token. Cloud calls are rejected until the token is registered.
    To hand a test build to other people, set one token for every install instead: add `appCheckDebugToken=<a UUID>` to `local.properties` (or set `TOOK_APP_CHECK_DEBUG_TOKEN`), build, and register that token once. Keep the token out of the repository.
 6. Restart the app. **Settings > AI interpretation > On-device AI** shows the on-device model the phone is using, or that the phone has none.
 
