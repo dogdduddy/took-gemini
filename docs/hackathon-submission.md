@@ -93,13 +93,15 @@ The repository's history was imported from the author's private development repo
 
 ## Testing instructions
 
-**TODO:** link to the test APK on this repository's GitHub Releases page. The test build carries a pre-registered App Check debug token, as the rules allow, so cloud calls work on any device without setup.
+Test APK: https://github.com/dogdduddy/took-gemini/releases/latest. The test build carries a pre-registered App Check debug token, as the rules allow, so cloud calls work on any device without setup.
 
 1. Install the APK. It installs next to the Play Store version.
 2. Set the phone's language to English to see the English UI.
 3. Type `dentist tomorrow 3pm` and pause. The preview changes to tomorrow 3:00 PM with the source label.
 4. Tap the microphone button and say "call mom after work".
 5. From any app, share a screenshot that contains a date to "Add to Took".
+
+On-device inference needs a phone supported by the ML Kit Prompt API. Gemini Nano 4 is a preview model: turn on **Developer options > AICore Settings > Enable AICore Developer Preview**, then download a Nano 4 model in the AICore app. **Settings > AI interpretation > On-device AI** shows the model the phone is using, or that it has none. On every other phone, and on emulators, the app uses cloud Gemini and the preview label says so.
 
 To build from source, see "Run it" in the README.
 
@@ -157,6 +159,6 @@ Try
 3. From any app, share a screenshot that shows a date to "Add to Took".
 4. Type `pick up the cake tomorrow 6pm, call the bank monday 10am, buy candles`. The preview splits it into three tasks.
 
-On-device inference needs a phone supported by the ML Kit Prompt API. Every other phone uses cloud Gemini, and the preview label says so. Set the phone's language to English to see the English UI.
+On-device inference needs a phone supported by the ML Kit Prompt API. Gemini Nano 4 is a preview model: turn on Developer options > AICore Settings > Enable AICore Developer Preview, then download a Nano 4 model in the AICore app. Every other phone uses cloud Gemini, and the preview label says so. Set the phone's language to English to see the English UI.
 
-**TODO:** the APK's SHA-256, taken from the file that is uploaded.
+The APK's SHA-256 is listed in the release notes on GitHub.
